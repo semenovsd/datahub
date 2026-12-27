@@ -1,0 +1,2 @@
+-r ../api/requirements.txt
+tdjson>=1.8.72,<2

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+
+{% block title %}Настройка {{ provider }} · Data Hub{% endblock %}
+{% block content %}
+<article class="form-card">
+    <a class="breadcrumb" href="/">{{ icon('arrow-left') }} Источники</a>
+    <header class="form-heading">
+        <h1>Настройка {{ provider }}</h1>
+        <p class="muted">Для входа через OAuth зарегистрируйте Data Hub у провайдера один раз для всей установки.</p>
+    </header>
+    {% if mail_registration %}
+        <a href="{{ mail_registration }}" target="_blank" rel="noopener noreferrer">
+            Зарегистрировать приложение в {{ provider }} {{ icon('external-link', 15) }}
+        </a>
+    {% endif %}
+    <div class="form-heading">
+        <label for="oauth-callback">Адрес возврата для регистрации</label>
+        <div class="copy-field">
+            <input readonly id="oauth-callback" type="text" value="{{ callback }}">
+            <button type="button" class="icon-button" data-copy="oauth-callback" aria-label="Скопировать адрес возврата">{{ icon('copy') }}</button>
+        </div>
+    </div>
+    <p>В файле <code>.env</code> задайте <code>{{ env_prefix }}_CLIENT_ID</code> и <code>{{ env_prefix }}_CLIENT_SECRET</code>.</p>
+    <p>Примените настройки командой <code>docker compose up -d</code>.</p>
+</article>
+{% endblock %}

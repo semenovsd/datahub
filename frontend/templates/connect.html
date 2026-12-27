@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+
+{% block title %}Подключение {{ provider }} · Data Hub{% endblock %}
+{% block content %}
+<article class="form-card">
+    <a class="breadcrumb" href="/">{{ icon('arrow-left') }} Источники</a>
+    <header class="form-heading">
+        <h1>Подключить {{ 'Яндекс Почту' if provider == 'Яндекс Почта' else provider }}</h1>
+        <p class="muted">Выберите способ входа в аккаунт.</p>
+    </header>
+    <div class="stack">
+        {% for method in methods if method.available %}
+            <a class="button full{% if not loop.first %} secondary{% endif %}" href="?method={{ method.id }}">
+                {{ method.label }} {{ icon('arrow-right') }}
+            </a>
+        {% else %}
+            <p class="notice warning">Сейчас нет доступных способов входа.</p>
+        {% endfor %}
+    </div>
+</article>
+{% endblock %}

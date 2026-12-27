@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+
+{% block title %}Подключение {{ provider }} · Data Hub{% endblock %}
+{% block content %}
+<article class="form-card">
+    <a class="breadcrumb" href="/">{{ icon('arrow-left') }} Источники</a>
+    <h1>Подключить {{ 'Яндекс Почту' if provider == 'Яндекс Почта' else provider }}</h1>
+    {% if provider == 'WhatsApp' %}
+        <p>На следующем шаге отсканируйте QR-код с телефона. Data Hub станет связанным устройством и сохранит на сервере доступную ему часть истории.</p>
+        <p class="notice warning">Подключение работает через неофициальный клиент whatsmeow. WhatsApp может ограничить или заблокировать аккаунт.</p>
+        <p class="muted">Права агентов задаются отдельно. Отключить устройство можно в Data Hub или в WhatsApp на телефоне.</p>
+    {% endif %}
+    <form method="post" class="stack">
+        {% include "_csrf.html" %}
+        {% if errors %}<p class="notice warning" role="alert">Проверьте данные для подключения.</p>{% endif %}
+        {% for field in fields %}
+            <label class="field">
+                {{ field.label }}
+                <input name="{{ field.name }}" type="{{ field.type }}"
+                       {% if field.required %}required{% endif %}
+                       {% if errors and field.name in errors %}aria-invalid="true"{% endif %}
+                       {% if field.type == "password" %}autocomplete="off"{% elif values %}value="{{ values.get(field.name, '') }}"{% endif %}>
+                {% if errors and field.name in errors %}
+                    <small>{{ {
+                        'phone': 'Введите номер с плюсом и кодом страны, без пробелов.',
+                        'api_id': 'Проверьте числовой API ID приложения.',
+                        'api_hash': 'Введите API Hash приложения.',
+                        'address': 'Проверьте адрес электронной почты.',
+                        'password': 'Проверьте пароль приложения.'
+                    }.get(field.name, 'Проверьте значение поля.') }}</small>
+                {% endif %}
+            </label>
+            {% if field.name == "api_id" %}
+                <a href="https://my.telegram.org/apps" target="_blank" rel="noopener noreferrer">
+                    Получить API ID и API Hash в Telegram {{ icon('external-link', 15) }}
+                </a>
+            {% endif %}
+        {% endfor %}
+        <button class="full">{{ 'Показать QR-код' if provider == 'WhatsApp' else 'Подключить' }} {{ icon('arrow-right') }}</button>
+    </form>
+</article>
+{% endblock %}

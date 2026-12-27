@@ -1,0 +1,136 @@
+name: datahub
+x-app: &app
+  env_file: .env
+  restart: unless-stopped
+  depends_on:
+    backend: {condition: service_healthy}
+    rabbitmq: {condition: service_healthy}
+  networks: [backend_net, egress]
+
+x-http-health: &http-health
+  test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 2).close()"]
+  interval: 5s
+  timeout: 3s
+  retries: 20
+
+services:
+  postgres:
+    build: {context: ., dockerfile: postgres/Dockerfile}
+    environment:
+      POSTGRES_USER: datahub
+      POSTGRES_DB: datahub
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    networks: [backend_net]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "datahub"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  rabbitmq:
+    build: {context: ., dockerfile: rabbitmq/Dockerfile}
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: datahub
+      RABBITMQ_DEFAULT_PASS: ${BROKER_PASSWORD:?}
+    volumes: [queue:/var/lib/rabbitmq]
+    networks: [backend_net]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 8s
+      retries: 24
+  backend:
+    build: {context: ., dockerfile: backend/Dockerfile}
+    healthcheck: *http-health
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:?}
+      TLS_MODE: ${TLS_MODE:-acme}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
+    restart: unless-stopped
+    depends_on:
+      postgres: {condition: service_healthy}
+    volumes: [static:/srv/static]
+    networks: [frontend, backend_net]
+  whatsapp:
+    build: {context: ./whatsapp}
+    restart: unless-stopped
+    networks: [egress]
+    volumes:
+      - whatsapp_data:/var/lib/datahub/whatsapp
+      - whatsapp_rpc:/run/datahub-wa
+    healthcheck:
+      test: ["CMD", "test", "-S", "/run/datahub-wa/service.sock"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  frontend:
+    build: {context: ., dockerfile: frontend/Dockerfile}
+    healthcheck: *http-health
+    <<: *app
+    networks: [frontend, backend_net, egress]
+    volumes: [whatsapp_rpc:/run/datahub-wa:ro]
+  api:
+    build: {context: ., dockerfile: api/Dockerfile}
+    healthcheck: *http-health
+    <<: *app
+    networks: [frontend, backend_net, egress]
+    volumes: [whatsapp_rpc:/run/datahub-wa:ro]
+  observer:
+    build: {context: ., dockerfile: observer/Dockerfile}
+    <<: *app
+    volumes: [tdlib:/var/lib/datahub/tdlib, whatsapp_rpc:/run/datahub-wa:ro]
+  worker:
+    build: {context: ., dockerfile: worker/Dockerfile}
+    volumes: [whatsapp_rpc:/run/datahub-wa:ro]
+    <<: *app
+  scheduler:
+    build: {context: ., dockerfile: scheduler/Dockerfile}
+    <<: *app
+    networks: [backend_net]
+  nginx:
+    build: {context: ., dockerfile: nginx/Dockerfile}
+    restart: unless-stopped
+    depends_on:
+      frontend: {condition: service_healthy}
+      backend: {condition: service_healthy}
+      api: {condition: service_healthy}
+    environment:
+      TLS_MODE: ${TLS_MODE:-acme}
+    ports:
+      - "${HTTP_BIND:-0.0.0.0:80}:80"
+      - "${HTTPS_BIND:-0.0.0.0:443}:443"
+    volumes:
+      - webroot:/var/www/acme:ro
+      - tls:/tls:ro
+      - static:/srv/static:ro
+    networks: [frontend]
+  certbot:
+    build: {context: ., dockerfile: certbot/Dockerfile}
+    profiles: [tls]
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    volumes:
+      - webroot:/var/www/acme
+      - acme:/etc/letsencrypt
+      - tls:/tls
+    networks: [egress]
+networks:
+  frontend: {}
+  backend_net: {internal: true}
+  egress: {}
+volumes:
+  postgres_data: {}
+  queue: {}
+  tdlib: {}
+  whatsapp_data: {}
+  whatsapp_rpc: {}
+  static: {}
+  webroot: {}
+  acme: {}
+  tls: {}

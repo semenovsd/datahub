@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+
+{% block title %}Ошибка · Data Hub{% endblock %}
+{% block content %}
+<article class="form-card">
+    <h1>Не удалось выполнить операцию</h1>
+    <p class="notice warning" role="alert">{{ reason }}</p>
+    <a class="button secondary full" href="/">{{ icon('arrow-left') }} Вернуться в кабинет</a>
+</article>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon, provider_icon %}
+{% set title = 'Папки и метки' if mail else 'Чаты' %}
+{% block title %}{{ title }} · Data Hub{% endblock %}
+{% block content %}
+<header class="page-heading">
+    <div>
+        <a class="breadcrumb" href="/">{{ icon('arrow-left', 16) }} Источники</a>
+        <h1>{{ title }}</h1>
+        <p>{{ provider_icon(channel.provider, 20) }} {{ channel.name }}{% if channel.name != channel.identity %} · {{ channel.identity }}{% endif %}</p>
+    </div>
+    <a class="button secondary" href="/access/#source-{{ channel.id }}">{{ icon('shield') }} Доступ агентов</a>
+</header>
+{% if channel.provider == 'whatsapp' %}
+    <p class="notice">{{ icon('info') }} Здесь только синхронизированные чаты. После подключения список пополняется постепенно. Обновите страницу, если нужного чата ещё нет.</p>
+{% endif %}
+<div class="workspace">
+    <section class="panel list">
+        <header class="list-heading">
+            <h2>Наблюдение</h2>
+            {% if scopes %}
+                <label hidden class="search">{{ icon('search') }}
+                    <input type="search" data-filter aria-label="Поиск по названию" placeholder="{{ 'Найти папку или метку' if mail else 'Название или ID' }}">
+                </label>
+            {% endif %}
+        </header>
+        {% for scope in scopes %}
+            <div class="item row" data-item>
+                <div>
+                    <h3>{{ scope.label|folder if mail else scope.label }}</h3>
+                    {% if scope.watching %}<span class="status success">Сбор включён</span>{% endif %}
+                    {% if not mail and scope.label != scope.location %}<code class="muted">{{ scope.location }}</code>{% endif %}
+                </div>
+                {% if scope.observable or scope.watching %}
+                    <form method="post">
+                        {% include "_csrf.html" %}
+                        <input type="hidden" name="location" value="{{ scope.location }}">
+                        {% if scope.watching %}
+                            <button class="secondary" name="enabled" value="false">Остановить сбор</button>
+                        {% else %}
+                            <button class="secondary" name="enabled" value="true">Собирать события</button>
+                        {% endif %}
+                    </form>
+                {% else %}
+                    <span class="muted">Сбор недоступен</span>
+                {% endif %}
+            </div>
+        {% else %}
+            <p class="empty">Источник ещё не вернул данные.</p>
+        {% endfor %}
+        <p class="empty" id="no-results" role="status" hidden>Ничего не найдено. Попробуйте другой запрос.</p>
+    </section>
+    <aside class="panel stack">
+        <h2>Как это работает</h2>
+        {% if channel.status == 'sync_gap' %}
+            <p class="notice warning">Часть событий могла быть пропущена. Сверьте нужный период с источником.</p>
+        {% endif %}
+        <p>Включите сбор, чтобы Data Hub отслеживал новые сообщения. Для обычного поиска и чтения он не нужен.</p>
+        <p>Права агента и доставка уведомлений на его сервер настраиваются отдельно.</p>
+        <a href="/subscriptions/">Перейти к подпискам {{ icon('arrow-right', 16) }}</a>
+    </aside>
+</div>
+{% endblock %}

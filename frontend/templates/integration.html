@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+
+{% block title %}Агент создан · Data Hub{% endblock %}
+{% block content %}
+<article class="form-card">
+    <header class="form-heading">
+        <h1>Агент создан</h1>
+        <p class="muted">Данные для подключения агента «{{ integration.name }}».</p>
+    </header>
+    <p class="notice warning">Сохраните токен в хранилище секретов клиента. Он доступен только на этой странице.</p>
+    <div class="form-heading">
+        <label for="service-token">Сервисный токен</label>
+        <div class="copy-field">
+            <input readonly id="service-token" value="{{ token }}" type="password" autocomplete="off">
+            <button type="button" class="icon-button" data-reveal="service-token" aria-label="Показать токен">{{ icon('eye') }}</button>
+            <button type="button" class="icon-button" data-copy="service-token" aria-label="Скопировать токен">{{ icon('copy') }}</button>
+        </div>
+    </div>
+    {% for id, label, value in [('mcp-url', 'Адрес MCP', origin ~ '/mcp'), ('client-id', 'Client ID', integration.id)] %}
+        <div class="form-heading">
+            <label for="{{ id }}">{{ label }}</label>
+            <div class="copy-field">
+                <input readonly id="{{ id }}" value="{{ value }}" type="text">
+                <button type="button" class="icon-button" data-copy="{{ id }}" aria-label="Скопировать {{ label }}">{{ icon('copy') }}</button>
+            </div>
+        </div>
+    {% endfor %}
+    <a class="button full" href="/access/?agent={{ integration.id }}">Настроить доступ {{ icon('arrow-right') }}</a>
+</article>
+{% endblock %}

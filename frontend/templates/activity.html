@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_components.html" import timestamp, actions %}
+{% block title %}Журнал · Data Hub{% endblock %}
+{% set outcomes = {
+    'allowed': 'Разрешено', 'denied': 'Отказано', 'accepted': 'Принято', 'pending': 'В очереди',
+    'partial': 'Выполнено частично', 'rejected': 'Отклонено', 'outcome_unknown': 'Результат неизвестен', 'sending': 'Отправляется',
+    'cancelled': 'Отменено', 'failed': 'Ошибка', 'delivered': 'Доставлено'
+} %}
+{% macro entry(when, client, source, action, result, detail='') %}
+<div class="item log-entry">
+    {{ timestamp(when) }}
+    <div>
+        <h3>{{ client.name }}</h3>
+        {% if source %}<p class="muted">{{ source.name }}</p>{% endif %}
+    </div>
+    <div>
+        <span title="{{ action }}">{{ actions.get(action, operation_names.get(action, action)) }}</span>
+        {% if detail %}<p class="muted">{{ detail }}</p>{% endif %}
+        {% if result in ('partial', 'outcome_unknown') %}<p>Проверьте результат у источника перед повтором.</p>{% endif %}
+    </div>
+    <span title="{{ result }}" class="status {% if result in ('allowed', 'accepted', 'delivered') %}success{% elif result not in ('pending', 'sending') %}caution{% endif %}">
+        {{ outcomes.get(result, result) }}
+    </span>
+</div>
+{% endmacro %}
+{% block content %}
+<header class="page-heading">
+    <div>
+        <h1>Журнал</h1>
+        <p>Последние обращения агентов, результаты команд и доставка уведомлений.</p>
+    </div>
+    <a class="button secondary" href="?view={{ view }}">{{ icon('refresh', 16) }} Обновить</a>
+</header>
+<section class="panel list">
+    <nav class="tabs" aria-label="Записи журнала">
+        {% for key, name in [('requests', 'Запросы'), ('commands', 'Команды'), ('deliveries', 'Доставки')] %}
+            <a href="?view={{ key }}" {% if view == key %}aria-current="page"{% endif %}>{{ name }}</a>
+        {% endfor %}
+    </nav>
+    {% if records %}
+        <div class="item log-entry columns">
+            <span>{{ 'Срок доставки' if view == 'deliveries' else 'Время' }}</span>
+            <span>Агент и аккаунт</span>
+            <span>{{ 'Подписка' if view == 'deliveries' else 'Действие' }}</span>
+            <span>Результат</span>
+        </div>
+        {% for record in records %}
+            {% if view == 'requests' %}
+                {{ entry(record.created, record.integration, record.channel, record.operation, record.outcome) }}
+            {% elif view == 'commands' %}
+                {{ entry(record.updated, record.integration, record.channel, record.action, record.state) }}
+            {% else %}
+                {% set sub = record.subscription %}
+                {{ entry(record.due, sub.integration, sub.channel, sub.location, record.state, 'Попыток · ' ~ record.attempts) }}
+            {% endif %}
+        {% endfor %}
+    {% else %}
+        <div class="empty">
+            {{ icon('history', 32) }}
+            <h2>Записей пока нет</h2>
+            <p>{{ {'requests': 'Здесь появятся запросы агентов.', 'commands': 'Здесь появятся результаты действий с сообщениями.', 'deliveries': 'После отправки уведомлений здесь появятся результаты доставки.'}[view] }}</p>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

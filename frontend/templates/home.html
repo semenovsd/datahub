@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon, provider_icon %}
+{% from "_components.html" import account, revoke with context %}
+{% block title %}Источники · Data Hub{% endblock %}
+{% block content %}
+<header class="page-heading sources-heading">
+    <div>
+        <h1>Источники</h1>
+        <p>Подключите почту и мессенджеры, с которыми будут работать агенты.</p>
+    </div>
+    <a class="button compact-connect" href="#connect">{{ icon('plus') }} Добавить</a>
+</header>
+<div class="workspace">
+    <section class="panel list">
+        <header class="list-heading"><h2>Мои аккаунты <span class="count">{{ channels|length }}</span></h2></header>
+        {% for channel in channels %}
+            {% set ready = channel.status in ('ready', 'sync_gap') %}
+            {% set provider = providers|selectattr('id', 'eq', channel.provider)|first %}
+            <article class="item source">
+                {{ account(channel) }}
+                {% if channel.status == 'ready' %}
+                    <span class="status success">Подключён</span>
+                {% elif channel.status == 'sync_gap' %}
+                    <span class="status caution">Есть пропуски</span>
+                {% else %}
+                    <span class="status caution">Нужен вход</span>
+                {% endif %}
+                <div class="source-actions">
+                    {% if ready %}
+                        <a href="/channels/{{ channel.id }}/locations/">
+                            {{ icon('folder', 16) }} {{ 'Чаты' if provider.family == 'messenger' else 'Папки' }}
+                        </a>
+                        <a href="/access/#source-{{ channel.id }}">{{ icon('shield', 16) }} Доступ агентов</a>
+                    {% else %}
+                        <a href="/connect/channel/{{ channel.id }}/">Продолжить вход {{ icon('arrow-right', 16) }}</a>
+                    {% endif %}
+                </div>
+                {{ revoke('channel', channel.id, 'Отключить аккаунт',
+                    'Отключить «' ~ channel.name ~ '»? Все агенты потеряют доступ к аккаунту и его подпискам.') }}
+            </article>
+        {% else %}
+            <div class="empty">
+                {{ icon('sources', 36) }}
+                <h3>Здесь появятся ваши аккаунты</h3>
+                <p>Выберите сервис и войдите в него. Можно добавить несколько ящиков одного сервиса.</p>
+            </div>
+        {% endfor %}
+    </section>
+
+    <aside class="panel" id="connect">
+        <h2>Добавить источник</h2>
+        <div class="services" role="radiogroup" aria-label="Выберите сервис">
+            {% for provider in providers %}
+                <label class="service">
+                    <input type="radio" name="provider" value="{{ provider.id }}" {% if loop.first %}checked{% endif %}>
+                    {{ provider_icon(provider.id, 28) }}
+                    {{ provider.label }}
+                    {{ icon('check', 16) }}
+                </label>
+                <div class="methods">
+                    {% for method in provider.methods %}
+                        {% if method.available and method.redirect %}
+                            <a class="button full" data-mail-connect href="/connect/{{ provider.id }}/authorize?method={{ method.id }}">
+                                Войти через {{ 'Яндекс' if provider.id == 'yandex' else provider.label }} {{ icon('external-link', 16) }}
+                            </a>
+                        {% elif method.available %}
+                            <a class="button full{% if not loop.first %} ghost{% endif %}" href="/connect/{{ provider.id }}/?method={{ method.id }}">
+                                {{ 'Использовать пароль приложения' if method.id == 'app_password' else method.label }}
+                            </a>
+                        {% elif user.is_staff and method.redirect %}
+                            <a class="button secondary" href="/connect/{{ provider.id }}/authorize?method={{ method.id }}">Настроить OAuth</a>
+                        {% else %}
+                            <small>{{ method.label }} · недоступно</small>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            {% endfor %}
+        </div>
+        <p class="hint">{{ icon('shield', 19) }} <span>Новые аккаунты закрыты для агентов. Выберите, кому и что разрешить, в разделе <a href="/access/">«Доступ»</a>.</span></p>
+    </aside>
+</div>
+<script defer src="{{ assets['mail-connect.js'] }}"></script>
+{% endblock %}

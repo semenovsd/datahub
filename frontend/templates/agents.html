@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_components.html" import revoke with context %}
+{% block title %}Агенты · Data Hub{% endblock %}
+
+{% macro copy_field(id, title, value) %}
+<div class="form-heading">
+    <label for="{{ id }}">{{ title }}</label>
+    <div class="copy-field">
+        <input readonly id="{{ id }}" value="{{ value }}">
+        <button type="button" class="icon-button" data-copy="{{ id }}" aria-label="Скопировать {{ title }}">{{ icon('copy') }}</button>
+    </div>
+</div>
+{% endmacro %}
+
+{% block content %}
+<header class="page-heading">
+    <div>
+        <h1>Агенты</h1>
+        <p>У каждого агента свои данные для подключения и права на аккаунты.</p>
+    </div>
+    <a class="button" href="/integrations/new/">{{ icon('plus') }} Добавить агента</a>
+</header>
+<div class="workspace">
+    <section class="stack">
+        {% for agent in integrations %}
+            <article class="panel stack">
+                <div class="row">
+                    <h2><span class="agent-icon">{{ icon('agents', 22) }}</span> {{ agent.name }}</h2>
+                    {{ revoke('integration', agent.id, 'Отключить агента',
+                        'Отключить «' ~ agent.name ~ '»? Его токены и подписки перестанут действовать.') }}
+                </div>
+                {{ copy_field('client-' ~ agent.id, 'Client ID', agent.id) }}
+                {% if agent.redirect_uri %}
+                    <p class="muted">Адрес возврата OAuth · <code>{{ agent.redirect_uri }}</code></p>
+                {% endif %}
+                <div class="actions">
+                    <a class="button secondary" href="/access/?agent={{ agent.id }}">{{ icon('shield') }} Настроить доступ</a>
+                    <a class="button ghost" href="/subscriptions/?agent={{ agent.id }}">{{ icon('bell') }} Подписки</a>
+                </div>
+            </article>
+        {% else %}
+            <div class="panel empty">
+                {{ icon('agents', 36) }}
+                <h2>Агентов пока нет</h2>
+                <p>Добавьте агента или приложение и сохраните выданный токен. Затем выберите доступные ему аккаунты.</p>
+            </div>
+        {% endfor %}
+    </section>
+    <aside class="panel stack">
+        <h2>Подключение по MCP</h2>
+        {{ copy_field('mcp-url', 'Адрес сервера', origin ~ '/mcp') }}
+        <p class="muted">Укажите этот адрес в клиенте MCP. Для авторизации используйте сервисный токен или OAuth с Client ID агента.</p>
+        <p class="hint">{{ icon('lock') }} <span>Сервисный токен виден только при создании агента.</span></p>
+    </aside>
+</div>
+{% endblock %}

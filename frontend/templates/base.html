@@ -1,0 +1,54 @@
+{% from "_icons.html" import icon %}
+{% set path = request.url.path %}
+{% set navigation = [
+    ('/', 'Источники', 'sources'),
+    ('/integrations/', 'Агенты', 'agents'),
+    ('/access/', 'Доступ', 'shield'),
+    ('/subscriptions/', 'Подписки', 'bell'),
+    ('/activity/', 'Журнал', 'history')
+] %}
+{% if path.endswith('/subscribe/') %}
+    {% set current = '/subscriptions/' %}
+{% elif path.startswith('/integrations/') %}
+    {% set current = '/access/' if '/channels/' in path else '/integrations/' %}
+{% else %}
+    {% set current = path if path in ['/activity/', '/access/', '/subscriptions/'] else '/' %}
+{% endif %}
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Data Hub{% endblock %}</title>
+    <link rel="stylesheet" href="{{ assets['portal.css'] }}">
+    <script defer src="{{ assets['portal.js'] }}"></script>
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <header class="topbar">
+        <div class="container bar">
+            <a class="wordmark" href="/"><span class="brand-mark" aria-hidden="true">DH</span>Data Hub</a>
+            {% if user %}
+                <nav aria-label="Разделы кабинета">
+                    {% for href, title, symbol in navigation %}
+                        <a href="{{ href }}" {% if href == current %}aria-current="page"{% endif %}>{{ icon(symbol) }} {{ title }}</a>
+                    {% endfor %}
+                </nav>
+                <div class="owner">
+                    <span class="avatar" aria-hidden="true">{{ user.username[0]|upper }}</span>
+                    <span class="owner-name">{{ user.username }}</span>
+                    <form method="post" action="/logout/">
+                        {% include "_csrf.html" %}
+                        <button class="icon-button" aria-label="Выйти" title="Выйти">{{ icon('logout') }}</button>
+                    </form>
+                </div>
+            {% endif %}
+        </div>
+    </header>
+    <main class="container">
+        {% block notices %}{% if error %}<p class="notice warning" role="alert">{{ error }}</p>{% endif %}{% endblock %}
+        {% block content %}{% endblock %}
+    </main>
+    <div id="feedback" role="status"></div>
+</body>
+</html>

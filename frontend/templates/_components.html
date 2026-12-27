@@ -1,0 +1,63 @@
+{% from "_icons.html" import icon, provider_icon %}
+
+{% set actions = {
+    'messages_search': 'Поиск', 'messages_get': 'Чтение', 'message.received': 'Уведомления',
+    'messages_reply': 'Ответы', 'messages_trash': 'Перенос в корзину', 'mail_send': 'Отправка писем',
+    'chat_send': 'Отправка в чат', 'telegram.message.forward': 'Пересылка',
+    'telegram.reaction.add': 'Реакции', 'whatsapp.message.forward': 'Пересылка',
+    'whatsapp.reaction.add': 'Реакции', 'hub_discover': 'Обзор источников',
+    'commands_get': 'Статус команды', 'events/subscribe': 'Создание подписки',
+    'events/unsubscribe': 'Отмена подписки'
+} %}
+
+{% macro account(channel) %}
+<div class="account">
+    <span class="provider-symbol">{{ provider_icon(channel.provider) }}</span>
+    <div>
+        <h3>{{ channel.name }}</h3>
+        <p class="muted">{{ labels[channel.provider] }}{% if channel.name != channel.identity %} · {{ channel.identity }}{% endif %}</p>
+    </div>
+</div>
+{% endmacro %}
+
+{% macro revoke(kind, id, label, description, agent=none) %}
+<details class="menu">
+    <summary aria-label="Действия · {{ label }}" class="icon-button">{{ icon('more', 20) }}</summary>
+    <form method="post" action="/revoke/{{ kind }}/{{ id }}/{% if agent %}?agent={{ agent }}{% endif %}" data-confirm="{{ description }}">
+        {% include "_csrf.html" %}
+        <button class="ghost danger">{{ icon('trash', 16) }} {{ label }}</button>
+    </form>
+</details>
+{% endmacro %}
+
+{% macro choose_agent() %}
+<form class="chooser" method="get">
+    <label for="agent">Агент</label>
+    <select id="agent" name="agent" data-submit>
+        {% for agent in integrations %}
+            <option value="{{ agent.id }}" {% if selected.id == agent.id %}selected{% endif %}>{{ agent.name }}</option>
+        {% endfor %}
+    </select>
+    <noscript><button>Показать</button></noscript>
+</form>
+{% endmacro %}
+
+{% macro setup_missing() %}
+<section class="panel empty">
+    {% if not channels %}
+        {{ icon('sources', 32) }}
+        <h2>Подключите источник</h2>
+        <p>Добавьте аккаунт почты, Telegram или WhatsApp, чтобы настроить доступ.</p>
+        <a class="button" href="/#connect">{{ icon('plus') }} Добавить источник</a>
+    {% else %}
+        {{ icon('agents', 32) }}
+        <h2>Добавьте первого агента</h2>
+        <p>Для каждого агента можно выбрать свои аккаунты и разрешённые действия.</p>
+        <a class="button" href="/integrations/new/">{{ icon('plus') }} Добавить агента</a>
+    {% endif %}
+</section>
+{% endmacro %}
+
+{% macro timestamp(value) %}
+<time datetime="{{ value.isoformat() }}">{{ value.strftime('%d.%m.%Y %H:%M %Z') }}</time>
+{% endmacro %}

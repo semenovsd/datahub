@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+
+{% block title %}Подключение агента · Data Hub{% endblock %}
+{% block content %}
+<article class="form-card">
+    <header class="form-heading">
+        <h1>Подключить агента?</h1>
+        <p><strong>{{ consumer.name }}</strong> запрашивает доступ к Data Hub.</p>
+    </header>
+    <div class="form-heading">
+        <span class="muted">Адрес возврата</span>
+        <code>{{ consumer.redirect_uri }}</code>
+    </div>
+    <section class="stack">
+        <h2>Правила доступа</h2>
+        {% for source in sources %}
+            <a href="/integrations/{{ consumer.id }}/channels/{{ source.id }}/" target="_blank" rel="noopener">
+                {{ source.name }} {{ icon('external-link', 15) }}
+            </a>
+        {% else %}
+            <p class="muted">У агента пока нет доступа к источникам.</p>
+        {% endfor %}
+    </section>
+    <form method="post" class="actions">
+        {% include "_csrf.html" %}
+        <button name="decision" value="allow">Разрешить</button>
+        <button class="secondary" name="decision" value="deny">Отмена</button>
+    </form>
+</article>
+{% endblock %}

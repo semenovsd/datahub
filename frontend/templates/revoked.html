@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+
+{% block title %}Источник отключён · Data Hub{% endblock %}
+{% block content %}
+<article class="form-card">
+    <h1>Источник отключён</h1>
+    <p class="notice">{{ instruction }}</p>
+    <a class="button full" href="/">{{ icon('arrow-left') }} К источникам</a>
+</article>
+{% endblock %}

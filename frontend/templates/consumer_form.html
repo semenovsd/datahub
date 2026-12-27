@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+
+{% block title %}Новый агент · Data Hub{% endblock %}
+{% block content %}
+<article class="form-card">
+    <a class="breadcrumb" href="/integrations/">{{ icon('arrow-left') }} Агенты</a>
+    <header class="form-heading">
+        <h1>Новый агент</h1>
+        <p class="muted">После создания вы получите токен. Доступ к источникам настраивается отдельно.</p>
+    </header>
+    <form method="post" class="stack">
+        {% include "_csrf.html" %}
+        <label class="field">
+            Название агента или приложения
+            <input name="name" required maxlength="120" placeholder="Например, Codex">
+        </label>
+        <label class="field">
+            Адрес возврата OAuth
+            <input type="url" name="redirect_uri" maxlength="2048" placeholder="Необязательно">
+            <small class="muted">Укажите точный адрес, только если клиент MCP использует OAuth.</small>
+        </label>
+        <button class="full">{{ icon('plus') }} Создать агента</button>
+    </form>
+</article>
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_components.html" import account, actions, choose_agent, revoke, setup_missing with context %}
+{% block title %}Доступ · Data Hub{% endblock %}
+{% block content %}
+<header class="page-heading">
+    <div>
+        <h1>Доступ</h1>
+        <p>Выберите агента и настройте его права для каждого аккаунта.</p>
+    </div>
+    {% if selected %}{{ choose_agent() }}{% endif %}
+</header>
+{% if selected and channels %}
+<section class="panel list">
+    <header class="list-heading">
+        <div>
+            <h2>Права агента «{{ selected.name }}»</h2>
+            <p class="muted">Папки, чаты и ограничения указаны в правилах каждого аккаунта.</p>
+        </div>
+    </header>
+    {% for channel in channels %}
+        {% set policy = policies.get(channel.id) %}
+        <article class="item access-row" id="source-{{ channel.id }}">
+            {{ account(channel) }}
+            {% if request.query_params.get('saved') == channel.id|string %}
+                <p class="notice" role="status">{{ icon('check') }} Права сохранены</p>
+            {% endif %}
+            {% if channel.status in ('ready', 'sync_gap') %}
+                <div class="tags">
+                    {% for key, label in rights.get(channel.id, {}).items() %}
+                        <span class="tag" title="{{ label }}">{{ actions.get(key, label) }}</span>
+                    {% else %}
+                        <span class="muted">{{ icon('lock', 15) }} Нет доступа</span>
+                    {% endfor %}
+                </div>
+                <a class="button secondary" href="/integrations/{{ selected.id }}/channels/{{ channel.id }}/">
+                    {{ 'Изменить права' if rights.get(channel.id) else 'Дать доступ' }} {{ icon('arrow-right', 16) }}
+                </a>
+            {% else %}
+                <span class="status caution">Нужен вход</span>
+                <a class="button secondary" href="/connect/channel/{{ channel.id }}/">Продолжить вход</a>
+            {% endif %}
+            {% if policy %}
+                {{ revoke('policy', policy.id, 'Отозвать права',
+                    'Отозвать у агента «' ~ selected.name ~ '» доступ к «' ~ channel.name ~ '»? Подписки этой пары будут отключены.', selected.id) }}
+            {% endif %}
+        </article>
+    {% endfor %}
+</section>
+{% else %}
+    {{ setup_missing() }}
+{% endif %}
+{% endblock %}
