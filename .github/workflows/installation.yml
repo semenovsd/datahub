@@ -1,0 +1,38 @@
+name: Clean Data Hub installation
+on:
+  push:
+    branches: [install-2026-12-27]
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 0529aaf5b10224558c85daab69d91c0f288b036b
+          persist-credentials: false
+      - name: Export the verified source tree
+        run: |
+          test "$(git rev-parse 'HEAD^{tree}')" = "ad4e7e4b029245242ea2afbefa78fc56c4f80b4f"
+          mkdir installation
+          git archive HEAD | tar -x -C installation
+      - name: Scan the exported files before generating credentials
+        run: |
+          docker run --rm --network none -v "$PWD/installation:/src:ro" \
+            ghcr.io/gitleaks/gitleaks:v8.28.0 dir --redact --no-banner /src
+      - name: Build and start all local services with fresh data
+        working-directory: installation
+        run: |
+          python3 deploy/local_config.py
+          docker compose up -d --build --wait --wait-timeout 360
+      - name: Record installation status
+        if: always()
+        working-directory: installation
+        run: |
+          if [ -f .env ]; then
+            docker compose ps --all
+          fi
