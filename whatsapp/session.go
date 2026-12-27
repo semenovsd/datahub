@@ -16,7 +16,7 @@ import (
 	"go.mau.fi/whatsmeow/types/events"
 )
 
-// The key is a digest of a random per-source capability held by Data Hub.
+// The key is a digest of a random per-source capability held by DataHub.
 // A session never changes accounts. Only a pending source can request a QR.
 const dataDir = "/var/lib/datahub/whatsapp"
 

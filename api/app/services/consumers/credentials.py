@@ -15,7 +15,7 @@ RESOURCE = PUBLIC_URL + "/mcp"
 async def authenticate(header: str, *, mcp: bool, db: AsyncSession) -> Consumer:
     scheme, _, token = header.partition(" ")
     if scheme.lower() != "bearer" or not 20 <= len(token) <= 512:
-        raise HubError("Требуется токен потребителя.", 401)
+        raise HubError("A consumer token is required.", 401)
     hashed = digest(token)
     consumer = await db.scalar(
         select(Consumer).where(Consumer.active, Consumer.service_hash == hashed)
@@ -33,7 +33,7 @@ async def authenticate(header: str, *, mcp: bool, db: AsyncSession) -> Consumer:
             )
         )
     if consumer is None:
-        raise HubError("Токен просрочен или отозван.", 401)
+        raise HubError("The token has expired or been revoked.", 401)
     return consumer
 
 

@@ -1,25 +1,25 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 
-{% block title %}Подтверждение входа · Data Hub{% endblock %}
+{% block title %}Confirm sign-in · DataHub{% endblock %}
 {% block head %}
     {% if not step.prompt and not step.error %}<meta http-equiv="refresh" content="2">{% endif %}
 {% endblock %}
 {% block notices %}{% endblock %}
 {% block content %}
 <article class="form-card">
-    <a class="breadcrumb" href="/">{{ icon('arrow-left') }} Источники</a>
+    <a class="breadcrumb" href="/">{{ icon('arrow-left') }} Sources</a>
     <header class="form-heading">
-        <h1>Подтверждение входа</h1>
+        <h1>Confirm sign-in</h1>
         <p class="muted">{{ channel.name if channel.provider == 'whatsapp' else channel.provider|capitalize ~ ' · ' ~ channel.name }}</p>
     </header>
     {% if error %}<p role="alert" class="notice warning">{{ error }}</p>{% endif %}
     {% if step.error %}
         <p role="alert" class="notice warning">{{ step.error }}</p>
     {% elif step.qr_png %}
-        <p>Откройте WhatsApp на телефоне. В разделе «Связанные устройства» нажмите «Привязка устройства» и наведите камеру на код.</p>
-        <img class="pairing-code" src="data:image/png;base64,{{ step.qr_png }}" alt="QR-код подключения WhatsApp к Data Hub">
-        <p class="muted">Никому не передавайте этот код. После привязки страница обновится автоматически.</p>
+        <p>Open WhatsApp on your phone. Under Linked devices, tap Link a device and scan the code.</p>
+        <img class="pairing-code" src="data:image/png;base64,{{ step.qr_png }}" alt="QR code to link WhatsApp to DataHub">
+        <p class="muted">Keep this code private. The page will refresh automatically once the device is linked.</p>
     {% elif step.prompt %}
         <form method="post" class="stack">
             {% include "_csrf.html" %}
@@ -28,10 +28,10 @@
                 {{ step.prompt }}
                 <input type="{{ 'password' if step.secret else 'text' }}" name="answer" required autocomplete="off">
             </label>
-            <button class="full">Подтвердить</button>
+            <button class="full">Confirm</button>
         </form>
     {% else %}
-        <p class="notice" role="status">{{ icon('refresh') }} Ждём подтверждения от источника…</p>
+        <p class="notice" role="status">{{ icon('refresh') }} Waiting for confirmation from the source…</p>
     {% endif %}
 </article>
 {% endblock %}

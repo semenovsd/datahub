@@ -1,19 +1,19 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 
-{% block title %}Подключение {{ provider }} · Data Hub{% endblock %}
+{% block title %}Connect {{ provider }} · DataHub{% endblock %}
 {% block content %}
 <article class="form-card">
-    <a class="breadcrumb" href="/">{{ icon('arrow-left') }} Источники</a>
-    <h1>Подключить {{ 'Яндекс Почту' if provider == 'Яндекс Почта' else provider }}</h1>
+    <a class="breadcrumb" href="/">{{ icon('arrow-left') }} Sources</a>
+    <h1>Connect {{ provider }}</h1>
     {% if provider == 'WhatsApp' %}
-        <p>На следующем шаге отсканируйте QR-код с телефона. Data Hub станет связанным устройством и сохранит на сервере доступную ему часть истории.</p>
-        <p class="notice warning">Подключение работает через неофициальный клиент whatsmeow. WhatsApp может ограничить или заблокировать аккаунт.</p>
-        <p class="muted">Права агентов задаются отдельно. Отключить устройство можно в Data Hub или в WhatsApp на телефоне.</p>
+        <p>Next, scan the QR code with your phone. DataHub will become a linked device and store the available chat history on the server.</p>
+        <p class="notice warning">This connection uses the unofficial whatsmeow client. WhatsApp may restrict or block your account.</p>
+        <p class="muted">Set agent permissions separately. You can unlink the device in DataHub or in WhatsApp on your phone.</p>
     {% endif %}
     <form method="post" class="stack">
         {% include "_csrf.html" %}
-        {% if errors %}<p class="notice warning" role="alert">Проверьте данные для подключения.</p>{% endif %}
+        {% if errors %}<p class="notice warning" role="alert">Check your connection details.</p>{% endif %}
         {% for field in fields %}
             <label class="field">
                 {{ field.label }}
@@ -23,21 +23,21 @@
                        {% if field.type == "password" %}autocomplete="off"{% elif values %}value="{{ values.get(field.name, '') }}"{% endif %}>
                 {% if errors and field.name in errors %}
                     <small>{{ {
-                        'phone': 'Введите номер с плюсом и кодом страны, без пробелов.',
-                        'api_id': 'Проверьте числовой API ID приложения.',
-                        'api_hash': 'Введите API Hash приложения.',
-                        'address': 'Проверьте адрес электронной почты.',
-                        'password': 'Проверьте пароль приложения.'
-                    }.get(field.name, 'Проверьте значение поля.') }}</small>
+                        'phone': 'Enter your number with a plus sign and country code, without spaces.',
+                        'api_id': 'Check the numeric API ID of your app.',
+                        'api_hash': 'Enter the API Hash of your app.',
+                        'address': 'Check your email address.',
+                        'password': 'Check your app password.'
+                    }.get(field.name, 'Check this value.') }}</small>
                 {% endif %}
             </label>
             {% if field.name == "api_id" %}
                 <a href="https://my.telegram.org/apps" target="_blank" rel="noopener noreferrer">
-                    Получить API ID и API Hash в Telegram {{ icon('external-link', 15) }}
+                    Get an API ID and API Hash from Telegram {{ icon('external-link', 15) }}
                 </a>
             {% endif %}
         {% endfor %}
-        <button class="full">{{ 'Показать QR-код' if provider == 'WhatsApp' else 'Подключить' }} {{ icon('arrow-right') }}</button>
+        <button class="full">{{ 'Show QR code' if provider == 'WhatsApp' else 'Connect' }} {{ icon('arrow-right') }}</button>
     </form>
 </article>
 {% endblock %}

@@ -19,10 +19,10 @@ def form_edit(form: FormData) -> PolicyEdit:
         count = int(str(form["rules-TOTAL_FORMS"]))
         revision = int(str(form["revision"]))
     except (KeyError, ValueError) as exc:
-        raise HubError("Некорректные поля версии или количества правил.") from exc
+        raise HubError("Invalid revision or rule count fields.") from exc
     # Matches the previous Django formset's absolute_max.
     if not 0 <= count <= 2000:
-        raise HubError("Некорректное количество правил.")
+        raise HubError("Invalid number of rules.")
     for index in range(count):
         prefix = f"rules-{index}-"
         if form.get(prefix + "DELETE"):
@@ -32,7 +32,7 @@ def form_edit(form: FormData) -> PolicyEdit:
         if not selected and not operations:
             continue
         if selected != "all" and not selected.startswith("scope:"):
-            raise HubError("Выберите область правила.")
+            raise HubError("Select a scope for this rule.")
         rules.append(
             AllowRule(
                 operations=operations,

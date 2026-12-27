@@ -1,77 +1,77 @@
-# Установка Data Hub на своём компьютере
+# Install DataHub on your computer
 
-Вы получите собственный кабинет на [localhost:8780](http://localhost:8780/) и адрес MCP для локального агента. Аккаунты, пароли и переписка из других установок не переносятся. Для первого запуска достаточно исходников. Почту и мессенджеры можно подключить позже.
+You will have your own [dashboard](http://localhost:8780/) and an MCP endpoint for a local agent. Start with the source files. Accounts, credentials and messages belong to each installation. You can connect providers later.
 
-## 1. Подготовьте компьютер
+## 1. Prepare your computer
 
-- Установите [Docker с Compose](https://docs.docker.com/compose/install/) и [Python 3](https://www.python.org/downloads/). В Windows и macOS проще использовать Docker Desktop. Запустите его в режиме Linux-контейнеров. На Linux подойдёт Docker Engine с плагином Compose.
-- Распакуйте ZIP в отдельную папку. Если скачиваете с GitHub, откройте **Code → Download ZIP**. Откройте терминал в папке, где рядом лежат `compose.yaml`, `README.md` и каталог `deploy`.
-- Для первой сборки нужен интернет. Оставьте свободными локальные порты `8780` и `8443`. Если на компьютере уже есть проект Docker Compose с именем `datahub`, сначала прочитайте [про вторую установку](#вторая-установка).
+- Install [Docker with Compose](https://docs.docker.com/compose/install/) and [Python 3](https://www.python.org/downloads/). On Windows or macOS, start Docker Desktop with Linux containers. On Linux, Docker Engine with the Compose plugin also works.
+- On GitHub choose **Code → Download ZIP**. Extract it to a separate folder. Open a terminal where you see `compose.yaml`, `README.md` and `deploy/`.
+- Allow internet access for the first build. Keep local ports `8780` and `8443` free. If you already run a Compose project named `datahub`, follow [Second installation](#second-installation) before starting.
 
-## 2. Запустите все сервисы
+## 2. Start the services
 
-При первой установке выполните **одну** команду для своей системы.
+For a new installation, run the command for your operating system once.
 
-| Система | Команда |
+| System | Command |
 | --- | --- |
-| Linux или macOS | `python3 deploy/local_config.py` |
-| Windows, PowerShell | `py -3 deploy/local_config.py` |
+| Linux or macOS | `python3 deploy/local_config.py` |
+| Windows PowerShell | `py -3 deploy/local_config.py` |
 
-[Генератор](../deploy/local_config.py) создаст в корне проекта скрытый файл `.env` со случайными ключами и паролями. Если файл уже существует, генератор остановится с `FileExistsError`. Сохраните имеющийся файл, если это ваша установка. Если `.env` был внутри полученного архива, возьмите чистую копию исходников.
+The [generator](../deploy/local_config.py) writes a hidden `.env` file in the project root with fresh passwords and keys. It stops with `FileExistsError` if that file already exists. Keep your existing configuration when upgrading. If a downloaded archive contains someone else’s `.env`, obtain a clean copy of the source.
 
-Сохраните защищённую резервную копию `.env` отдельно от данных Docker. Ключ `CHANNEL_KEY` нужен для расшифровки подключений. Не отправляйте этот файл друзьям и не вставляйте его содержимое в переписку с агентом.
+Store a protected backup of `.env` separately from Docker data. DataHub needs `CHANNEL_KEY` to decrypt connections. Never share this file or paste its contents into a conversation with an agent.
 
-В том же терминале выполните команды по очереди.
+In the same terminal, run both commands in order.
 
 ```sh
 docker compose up -d --build --wait
 docker compose ps
 ```
 
-Дождитесь завершения сборки и миграций. В локальном режиме работают десять сервисов. Сервисы с проверкой готовности должны перейти в состояние `healthy`, остальные должны продолжать работать. Certbot нужен только при [настройке HTTPS](operations.md#развёртывание-с-публичным-https).
+Wait for the build and database migrations. The local setup runs ten services. Those with health checks should report `healthy`. The others should stay running. Certbot runs only in the [HTTPS configuration](operations.md#public-https).
 
-Откройте [Создать аккаунт](http://localhost:8780/signup/) и задайте собственные имя и пароль для Data Hub. После регистрации откроется раздел **Источники**. Пустой список при первом входе ожидаем.
+Open [Create account](http://localhost:8780/signup/) and choose a username and password for DataHub. The **Sources** page will initially be empty.
 
-## 3. Подключите свой аккаунт
+## 3. Connect an account
 
-В разделе **Источники → Добавить источник** выберите сервис. Для Mail.ru и Яндекс Почты можно использовать пароль приложения. Для Telegram понадобится номер телефона, а при первой настройке могут понадобиться API ID и API Hash. WhatsApp подключается по QR-коду. [Условия и ограничения каждого способа входа](connectors.md#настройка-источников).
+Choose a service under **Sources → Add source**. Mail.ru and Yandex Mail accept app passwords. Telegram needs a phone number and may ask for an API ID and API Hash. WhatsApp links by QR code. Read the [provider requirements and limitations](connectors.md#connect-accounts).
 
 ### Gmail
 
-Для своей установки создайте собственный OAuth-клиент. Одного клиента достаточно для нескольких ящиков.
+Create your own OAuth client. You can use it for multiple mailboxes on this installation.
 
-1. Создайте или выберите проект в [Google Cloud](https://console.cloud.google.com/) и включите в нём [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com).
-2. Настройте [Google Auth Platform](https://console.cloud.google.com/auth/overview). Для личных адресов Gmail выберите аудиторию **External**. Пока приложение в режиме **Testing**, добавьте каждый адрес в **Audience → Test users**. Для запрашиваемого Data Hub доступа [Google ограничивает авторизацию семью днями](https://support.google.com/cloud/answer/15549945).
-3. В разделе [Clients](https://console.cloud.google.com/auth/clients) создайте клиент **Web application**. В **Authorized redirect URIs** добавьте `http://localhost:8780/connect/gmail/callback` без завершающего слеша.
-4. В созданном ранее файле `.env` заполните существующие строки `GMAIL_CLIENT_ID=` и `GMAIL_CLIENT_SECRET=` значениями из Google. Сохраните файл и выполните `docker compose up -d --wait`.
-5. Обновите страницу кабинета. Выберите **Gmail → Войти через Gmail**, войдите на сайте Google и проверьте запрашиваемые [права Gmail](https://developers.google.com/workspace/gmail/api/auth/scopes). Вернитесь в кабинет и дождитесь статуса **Подключён**. Для следующего адреса повторите только этот шаг.
+1. Create or select a [Google Cloud project](https://console.cloud.google.com/) and enable the [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com).
+2. Configure [Google Auth Platform](https://console.cloud.google.com/auth/overview). Choose **External** for personal Gmail accounts. In **Testing**, add each address under **Audience → Test users**. For the Gmail scope used here, [test authorizations expire after seven days](https://support.google.com/cloud/answer/15549945).
+3. Under [Clients](https://console.cloud.google.com/auth/clients), create a **Web application**. Add `http://localhost:8780/connect/gmail/callback` to **Authorized redirect URIs** without a trailing slash.
+4. In the existing `.env`, fill in `GMAIL_CLIENT_ID=` and `GMAIL_CLIENT_SECRET=` with the values from Google. Save and run `docker compose up -d --wait`.
+5. Refresh the dashboard. Choose **Gmail → Sign in with Gmail**. Sign in on Google’s site and review the requested [Gmail permissions](https://developers.google.com/workspace/gmail/api/auth/scopes). Wait for **Connected** in DataHub. Repeat this step for each additional address.
 
-## 4. Дайте агенту доступ
+## 4. Grant agent access
 
-1. Откройте [Агенты](http://localhost:8780/integrations/) → **Добавить агента**. Укажите имя. Для подключения по токену оставьте адрес возврата пустым и нажмите **Создать агента**.
-2. Сохраните **Сервисный токен** в хранилище секретов клиента, пока страница открыта. Для разных агентов создайте отдельные токены.
-3. Для Telegram сначала настройте [допуск чатов](connectors.md#доступ-к-чатам-telegram). Затем в разделе **Доступ** выберите агента и нажмите **Дать доступ** у нужного аккаунта.
-4. Для начала выберите одну папку или чат, отметьте **Поиск** и **Чтение**, проверьте итоговые права и нажмите **Сохранить права**. Отправка писем требует отдельного разрешения. Повторите настройку для каждого аккаунта.
-5. В настройках MCP вашего клиента выберите **Streamable HTTP**, укажите `http://localhost:8780/mcp` и настройте заголовок `Authorization: Bearer <токен>` через хранилище секретов. [Другие способы подключения](agent-interface.md#подключение-клиента).
+1. Go to [Agents](http://localhost:8780/integrations/) → **Add agent**. Enter a name. Leave the redirect URI blank for token authentication and click **Create agent**.
+2. Save the **Service token** in the client’s secret store before leaving this page. Use a different agent and token for each independent set of permissions.
+3. For Telegram, first [approve the chats](connectors.md#telegram-chat-access). Under **Access**, select the agent and click **Grant access** for the account.
+4. Start with one folder or chat. Select **Search** and **Read**, review the effective permissions and click **Save permissions**. Email sending needs a separate grant. Repeat for each account.
+5. In the client’s MCP settings, select **Streamable HTTP**, enter `http://localhost:8780/mcp` and supply `Authorization: Bearer <token>` through its secret store. [Other authentication options](agent-interface.md#connect-a-client).
 
-Попросите агента показать доступные аккаунты через `hub_discover({})`, найти знакомое письмо или сообщение в разрешённой папке или чате и открыть его. Сверьте результат с оригиналом. Если после изменения прав список инструментов устарел, переподключите MCP в клиенте. [Примеры запросов](agent-interface.md#быстрый-старт-для-агентов).
+Ask the agent to list accounts using `hub_discover({})`, find a familiar message in the chosen folder or chat and open it. Compare it with the original. Reconnect MCP if the client cached the previous tool list. [Example requests](agent-interface.md#quick-start).
 
-## Остановка и повторный запуск
+## Stop and restart
 
-Команда `docker compose stop` останавливает сервисы с сохранением данных. Для следующего запуска в этой же папке выполните `docker compose up -d --wait`. После обновления исходников добавьте `--build`. Не удаляйте тома Docker и не генерируйте новый `.env` для существующих данных.
+Run `docker compose stop` to preserve data. Restart from the same folder with `docker compose up -d --wait`. Add `--build` after updating the code. Keep Docker volumes and the original `.env` together across upgrades.
 
-### Вторая установка
+### Second installation
 
-У проекта фиксированное имя `datahub`. Для независимой установки на том же компьютере используйте отдельную папку и новый `.env`. До первого запуска измените в нём `PUBLIC_URL`, `HTTP_BIND` и `HTTPS_BIND`, например на `http://localhost:18780`, `127.0.0.1:18780` и `127.0.0.1:18443`. Во **всех** командах этой копии используйте `docker compose -p datahub2` вместо `docker compose`. Укажите новый HTTP-порт также в адресах кабинета, MCP и возврата OAuth.
+The default Compose project name is `datahub`. For a separate instance on the same computer use a different folder and generate a new `.env`. Before starting, set `PUBLIC_URL=http://localhost:18780`, `HTTP_BIND=127.0.0.1:18780` and `HTTPS_BIND=127.0.0.1:18443`. Use `docker compose -p datahub2` in **every** command for that instance. Use the new HTTP port for the dashboard, MCP endpoint and OAuth redirects.
 
-## Если что-то пошло не так
+## Troubleshooting
 
-| Симптом | Что проверить |
+| Symptom | What to do |
 | --- | --- |
-| Docker недоступен | Убедитесь, что Docker запущен и у пользователя есть доступ к нему. |
-| Сборка остановилась при загрузке | Проверьте доступ к Docker Hub, PyPI и модулям Go, затем повторите команду сборки. |
-| Кабинет не открывается | Используйте именно `http://localhost:8780/`. Посмотрите `docker compose ps -a` и `docker compose logs --tail 50 nginx frontend backend api`. Удалите секреты и личные данные перед передачей журнала. |
-| Google сообщает `redirect_uri_mismatch` | Сверьте схему, имя хоста, порт и путь с адресом в Google Cloud. |
-| Агент не видит ящик | Проверьте выбранного агента, сохранённое правило и статус подключения. Адрес `localhost` работает для клиента на этом же компьютере. Для удалённого клиента [настройте HTTPS](operations.md). |
+| Docker unavailable | Start Docker and check that your user can access it. |
+| Downloads fail during build | Check access to Docker Hub, PyPI and Go modules. Repeat the build. |
+| Dashboard unavailable | Use `http://localhost:8780/`. Check `docker compose ps -a` and `docker compose logs --tail 50 nginx frontend backend api`. Redact personal data and secrets before sharing logs. |
+| Google reports `redirect_uri_mismatch` | Compare scheme, host, port and path with the redirect URI in Google Cloud. |
+| The agent cannot see the mailbox | Check the agent, saved rule and connection status. A client on another machine needs a [reachable HTTPS endpoint](operations.md#public-https). |
 
-[К началу проекта](../README.md) · [Сценарии владельца](owner-scenarios.md) · [Резервные копии и диагностика](operations.md)
+[Home](../README.md) · [Owner workflows](owner-scenarios.md) · [Backups and diagnostics](operations.md)

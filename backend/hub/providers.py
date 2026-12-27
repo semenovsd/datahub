@@ -4,7 +4,7 @@
 def connector_choices() -> list[tuple[str, str]]:
     return [
         ("mailru", "Mail.ru"),
-        ("yandex", "Яндекс Почта"),
+        ("yandex", "Yandex Mail"),
         ("gmail", "Gmail"),
         ("telegram", "Telegram"),
     ]

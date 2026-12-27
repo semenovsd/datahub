@@ -1,32 +1,14 @@
-# Data Hub
+# DataHub
 
-Data Hub даёт ИИ-агентам и приложениям доступ к Telegram, WhatsApp, Gmail, Mail.ru и Яндекс Почте через **MCP и HTTP API**. Владелец один раз подключает аккаунт в браузере и выбирает, кто может искать сообщения, читать вложения, отвечать или получать уведомления. Для каждого сочетания потребителя и источника действует своя политика.
+DataHub gives AI agents and applications permission to work with **Gmail, Mail.ru, Yandex Mail, Telegram and WhatsApp** through MCP or HTTP. Connect an account once, then choose which folders or chats each agent can search, what it can read and whether it can send messages.
 
-Для агента на том же компьютере достаточно локального Data Hub. Внешнему хосту нужен сетевой доступ к установке по HTTPS. Переписку анализирует клиентская модель. В самом хабе поиск работает без языковой модели и эмбеддингов.
+**[Install DataHub](docs/installation.md)** · [Connect accounts](docs/connectors.md) · [Use the API](docs/agent-interface.md) · [Run a server](docs/operations.md)
 
-**[Установка с нуля](docs/installation.md)** · [Подключение аккаунтов и права](docs/connectors.md) · [Инструменты агента](docs/agent-interface.md) · [Архитектура](docs/architecture.md) · [Эксплуатация](docs/operations.md)
+DataHub is one of two products from [Memory Point Labs](https://github.com/MemoryPointLabs). DataHub controls access to connected sources. [Memory Point](https://github.com/MemoryPointLabs/memorypoint) manages long-term knowledge. You can use DataHub independently.
 
-## Что умеет Data Hub
+## Run locally
 
-| Задача | Как это работает |
-| --- | --- |
-| Найти письмо | Укажите ящик, папку, время, отправителя или тему. Поиск провайдера помогает найти текст внутри письма. |
-| Проверить ответ в Telegram или WhatsApp | `chat_recent` находит однозначный личный чат по имени и возвращает последние реплики. Для списка людей, написавших за период, есть `telegram.private_senders`. |
-| Найти файл в «Избранном» | Поиск по «Избранное» или «Saved Messages» возвращает чат владельца с `kind="saved"`. У сообщений можно запросить тип без превью текста. |
-| Получить вложение | Доступны почтовые файлы, фото, документы, голосовые, видеокружочки, видео, аудио, анимации и стикеры Telegram. Клиент проверяет размер и SHA-256. |
-| Написать в Telegram или WhatsApp | [`chat_send`](docs/agent-interface.md#управление-мессенджерами) принимает ссылку на чат из каталога. В Telegram также можно указать имя пользователя или бота либо ID чата. Можно сразу отправить текст или документ до 1 МиБ с подписью. |
-| Разобрать почту | Можно [изменить прочитанность и флаги](docs/agent-interface.md#почта-и-черновики) у выбранных писем, переслать их с вложениями и разложить по папкам. |
-| Подготовить ответ | Черновики почты и Telegram хранятся у провайдера. Агент может сохранить текст, показать его и отправить согласованную версию при наличии прав. |
-| Выполнить действие | Можно отправить письмо, ответить на сообщение, перенести письмо в корзину, переслать сообщение в мессенджере или поставить реакцию. Доступные действия зависят от подключения и прав. |
-| Получать события | Подписка на чат или папку доставляет подписанный вебхук со ссылкой на новое сообщение. Решение о запуске агента принимает принимающее приложение. |
-
-Хаб возвращает файл для обработки клиентом. Распознавание речи, извлечение текста из PDF, оценку важности письма и составление сводки выполняет агент или его инструменты.
-
-WhatsApp подключается [по QR-коду](docs/connectors.md#подключение-whatsapp) через неофициальный клиент whatsmeow. Возможны ограничения аккаунта. Поиск охватывает только синхронизированную часть истории.
-
-## Локальный запуск
-
-Установите Docker с Compose и Python 3. Понадобится доступ к сети для сборки образов и подключения к провайдерам. При первой установке на Linux или macOS выполните команды из папки с `compose.yaml`. [Инструкция для Windows и повторного запуска](docs/installation.md).
+Install Docker with Compose and Python 3. Start Docker and open a terminal in the folder containing `compose.yaml`. The first build needs internet access. On Linux or macOS, run these commands for a **new** installation.
 
 ```sh
 python3 deploy/local_config.py
@@ -34,43 +16,56 @@ docker compose up -d --build --wait
 docker compose ps
 ```
 
-Генератор создаёт закрытый для других пользователей `.env` с локальными настройками и случайными ключами. Сохраните резервную копию `CHANNEL_KEY` отдельно от базы. Не добавляйте `.env` и учётные данные в Git.
+On Windows use `py -3 deploy/local_config.py` for the first command. Keep the generated `.env` private and back up `CHANNEL_KEY` separately from your data. For an existing installation, keep the original `.env` and skip the generator.
 
-1. Откройте [кабинет](http://localhost:8780) и зарегистрируйтесь.
-2. В разделе **Источники** подключите [почту, Telegram или WhatsApp](docs/connectors.md#настройка-источников). Дождитесь статуса **Подключён**.
-3. В разделе **Агенты** нажмите **Добавить агента**. Сохраните показанный один раз сервисный токен в хранилище секретов клиента.
-4. Для Telegram укажите [допущенные чаты или пару подключения и потребителя](docs/connectors.md#доступ-к-чатам-telegram) в `.env`. Примените настройки через `docker compose up -d`.
-5. В разделе **Доступ** выберите агента и нажмите **Дать доступ** у нужного аккаунта. Для выбранной папки или чата включите **Поиск** и **Чтение**. Нажмите **Сохранить права**.
-6. Добавьте `http://localhost:8780/mcp` в хост агента как Streamable HTTP. Настройте заголовок `Authorization: Bearer <сервисный токен>` через секреты хоста. Для клиента с OAuth есть [отдельная инструкция](docs/agent-interface.md#подключение-клиента).
+1. [Create your account](http://localhost:8780/signup/). Open **Sources** and [connect a provider](docs/connectors.md#connect-accounts). Wait for **Connected**.
+2. Open **Agents → Add agent**. Create an agent, then save the service token in the client’s secret store. The portal shows it once.
+3. For Telegram, [approve chats](docs/connectors.md#telegram-chat-access) in the installation settings. Open **Access**, select your agent and click **Grant access** for the account. Choose a folder or chat, enable **Search** and **Read**, then **Save permissions**.
+4. Configure a Streamable HTTP MCP server at `http://localhost:8780/mcp`. Have the client supply `Authorization: Bearer <service-token>`. [OAuth is also available](docs/agent-interface.md#connect-a-client).
 
-Вызовите `hub_discover({})`. Выберите `connection_id` и запросите `hub_discover` с этим `target_ref` и `view="locations"`. Поле `ref` нужного чата или папки передайте в `messages_search` как `location`. [Примеры запросов и обработка страниц](docs/agent-interface.md#быстрый-старт-для-агентов).
+Ask your agent to call `hub_discover({})`. Pass a returned `connection_id` as `target_ref` with `view="locations"`. Use a folder or chat `ref` as the `location` in `messages_search`. [See examples](docs/agent-interface.md#quick-start).
 
-## Вложения без расхода контекста на Base64
+A local installation works for agents running on the same computer. A remote client needs a reachable [HTTPS endpoint](docs/operations.md#public-https). Only the client needs a language model. DataHub can search without a model or embeddings.
 
-Запросите `messages_get` с полями `message_ref` и `fields=["attachments"]`. Передайте значение `download_path` выбранной записи программе на хосте. Если `DATAHUB_TOKEN` уже загружен из хранилища секретов и `download_path` содержит полученный путь, для PDF команда выглядит так.
+## What agents can do
+
+| Task | How it works |
+| --- | --- |
+| Find an email | Filter by account, folder, date, sender or subject. Provider search can also find text in the body. |
+| Check for a reply | `chat_recent` resolves one private conversation by name. `telegram.private_senders` lists people who wrote during a period. |
+| Find a saved file | Look for a chat with `kind="saved"`. Request message types without text previews. |
+| Read attachments | Download email attachments and supported messaging media. The client can verify the byte count and SHA-256 digest. |
+| Send chat messages | [`chat_send`](docs/agent-interface.md#messaging) accepts a chat reference and text or a document up to 1 MiB with an optional caption. Telegram also accepts a username or chat ID. |
+| Organize email | Change read status, set flags, move mail or forward messages with attachments. |
+| Prepare a reply | [Versioned drafts](docs/agent-interface.md#mail-and-drafts) live with the provider. Review and send the agreed version if permitted. |
+| Take action | Reply, send mail, move mail to Trash, forward a chat message or react. Each connection advertises its own permitted actions. |
+| Receive events | Subscribe to a folder or chat. A signed webhook delivers a reference to a new message. The receiving application decides whether to start an agent. |
+
+WhatsApp uses the unofficial whatsmeow client. Linking a device carries a risk of account restrictions. Searches cover only synced history. [Read the connection notes](docs/connectors.md#whatsapp).
+
+## Download a file without putting Base64 into the model context
+
+Call `messages_get` with `message_ref` and `fields=["attachments"]`. Pass the selected `download_path` to a process on the client host. With `DATAHUB_TOKEN` already loaded from a secret store, download a PDF to a new file with the following command.
 
 ```sh
 python3 deploy/download_attachment.py "$download_path" ./document.pdf
 ```
 
-Клиент сохраняет новый файл после проверки целостности. Для удалённого сервера задайте `DATAHUB_URL`. Клиенты с доступом только к MCP могут собрать файл по частям. [Протокол скачивания](docs/agent-interface.md#как-скачать-вложение).
+Set `DATAHUB_URL` for a remote server. A client limited to MCP can [assemble chunks](docs/agent-interface.md#download-an-attachment). The client handles speech recognition, document extraction, prioritization and summaries.
 
-## Когда приходят уведомления
+## Notifications
 
-Обычный клиент читает данные по запросу. Для этого можно оставить наблюдение и подписки выключенными. Наблюдение владельца сохраняет события в хабе. Для внешней доставки разрешите `message.received`, создайте [подписку с HTTPS-адресом](docs/agent-interface.md#события-и-вебхуки) и поддерживайте её активной. Остановленный локальный агент сам от этого не запустится.
+On-demand reads work with monitoring and subscriptions turned off. Owner monitoring records events in DataHub. For delivery, grant `message.received`, create an [HTTPS subscription](docs/agent-interface.md#events-and-webhooks) and renew it before expiry. A stopped local agent needs a separate process to start it.
 
-## Документация
+## Documentation
 
-| Кому | Что открыть |
-| --- | --- |
-| Новому пользователю | [Установка, настройка Gmail и первое подключение агента](docs/installation.md) · [Сценарии владельца](docs/owner-scenarios.md) |
-| Владельцу | [Подключение провайдеров, кабинет, допуск Telegram и правила доступа](docs/connectors.md) |
-| Разработчику клиента | [MCP, HTTP API, курсоры, команды, файлы и события](docs/agent-interface.md) |
-| Разработчику хаба | [Сервисы, схема данных, права и жизненный цикл операций](docs/architecture.md) · [Добавление провайдера](docs/connectors.md#добавление-провайдера) |
-| Администратору | [Установка на сервере, обновление, диагностика и восстановление](docs/operations.md) |
+- **Owners** — [Installation](docs/installation.md), [everyday tasks](docs/owner-scenarios.md), [connectors and access rules](docs/connectors.md).
+- **Client developers** — [MCP, HTTP, pagination, downloads and commands](docs/agent-interface.md).
+- **DataHub developers** — [Architecture](docs/architecture.md) and [adding a provider](docs/connectors.md#add-a-provider).
+- **Operators** — [Deployment, upgrades, troubleshooting and recovery](docs/operations.md).
 
-## Лицензия
+## License
 
-Код Data Hub доступен по [PolyForm Strict License 1.0.0](LICENSE). Вы можете установить его для личного некоммерческого использования. Лицензия не даёт права изменять код, создавать производные работы или распространять копии. Чтобы поделиться проектом, отправьте ссылку на репозиторий автора.
+DataHub uses the [PolyForm Strict License 1.0.0](LICENSE). It permits personal noncommercial use. It does not grant permission to distribute copies, modify the software or create derivative works. Share a link to the official repository.
 
-Для сторонних компонентов действуют их собственные условия. Сохранены [лицензия](api/app/services/consumers/archive/lexical/LICENSE) и [уведомление RatifyPoint](api/app/services/consumers/archive/lexical/NOTICE) для лексического поиска, [лицензия Django](api/app/services/passwords/LICENSE) для словаря паролей и [лицензии шрифтов](frontend/static/fonts/).
+Third-party components retain their own terms. See the [RatifyPoint license](api/app/services/consumers/archive/lexical/LICENSE) and [notice](api/app/services/consumers/archive/lexical/NOTICE) for lexical search, the [Django license](api/app/services/passwords/LICENSE) for the common password list and the [font licenses](frontend/static/fonts/).

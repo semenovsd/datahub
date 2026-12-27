@@ -12,7 +12,7 @@ class HubError(Exception):
             f"{'.'.join(map(str, problem['loc']))} {problem['msg']}"
             for problem in exc.errors(include_input=False, include_url=False)
         ]
-        return cls("Некорректные параметры. " + "; ".join(problems))
+        return cls("Invalid parameters. " + "; ".join(problems))
 
 
 class ProviderRejected(HubError):
@@ -21,4 +21,4 @@ class ProviderRejected(HubError):
 
 class Unavailable(HubError):
     def __init__(self) -> None:
-        super().__init__("Объект недоступен или право отозвано.", 404)
+        super().__init__("This item is unavailable or access has been revoked.", 404)

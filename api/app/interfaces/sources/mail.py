@@ -80,9 +80,9 @@ from api.app.services.security import unseal
 
 
 class AppPasswordForm(ConnectionFields):
-    address: EmailStr = Field(title="Адрес ящика", max_length=254)
+    address: EmailStr = Field(title="Email address", max_length=254)
     password: str = Field(
-        title="Пароль для почтового приложения",
+        title="Email app password",
         min_length=1,
         max_length=1024,
         json_schema_extra={"format": "password"},
@@ -98,12 +98,12 @@ def oauth_imap_session(host: str, address: str, token: str) -> Iterator[IMAPClie
                 client.oauth2_login(address, token)
             except imaplib.IMAP4.error:
                 raise HubError(
-                    f"{host} отклонил доступ к ящику по OAuth. Проверьте разрешение для почтовых программ в настройках провайдера.",
+                    f"{host} denied OAuth access to this mailbox. Check your provider settings for mail client access.",
                     403,
                 ) from None
             yield client
     except OSError:
-        raise HubError(f"Ошибка соединения с почтовым сервером {host}.", 502) from None
+        raise HubError(f"Could not connect to the mail server at {host}.", 502) from None
     except imaplib.IMAP4.error as exc:
         raise SourceFailure("IMAP") from exc
 
@@ -117,7 +117,7 @@ class ImapMailbox(MessageUpdates, OAuthMailConnector, WakeOnChange):
     smtp_host: ClassVar[str]
     methods = (
         *OAuthMailConnector.methods,
-        ConnectionMethod("app_password", "Пароль приложения", AppPasswordForm),
+        ConnectionMethod("app_password", "App password", AppPasswordForm),
     )
 
     @classmethod
@@ -150,7 +150,7 @@ class ImapMailbox(MessageUpdates, OAuthMailConnector, WakeOnChange):
                 can_trash = cls.supports_trash(client, client.list_folders())
         except (imaplib.IMAP4.error, OSError) as exc:
             raise HubError(
-                f"{cls.label}: не удалось подключить ящик по паролю приложения.", 502
+                f"Could not connect the {cls.label} mailbox using an app password.", 502
             ) from exc
         return cls.save_mailbox(owner, address, {"password": password}, can_trash)
 
@@ -358,7 +358,7 @@ class ImapMailbox(MessageUpdates, OAuthMailConnector, WakeOnChange):
                 if not size:
                     raise Unavailable()
                 if size[b"RFC822.SIZE"] > MAIL_SIZE_LIMIT:
-                    raise HubError("Письмо превышает лимит чтения 40 МиБ.", 413)
+                    raise HubError("The email exceeds the 40 MiB read limit.", 413)
             section = b"" if body else b"HEADER"
             attributes = [b"BODY.PEEK[" + section + b"]", b"INTERNALDATE", b"FLAGS"]
             if not body:
@@ -411,7 +411,7 @@ class ImapMailbox(MessageUpdates, OAuthMailConnector, WakeOnChange):
                     client.copy(uids, target)
                     return None
                 if not client.has_capability("MOVE"):
-                    raise ProviderRejected("Сервер не поддерживает IMAP MOVE.", 409)
+                    raise ProviderRejected("The server does not support IMAP MOVE.", 409)
                 client.move(uids, target)
                 unconfirmed = set(uids).intersection(client.get_flags(uids))
         if not unconfirmed:
@@ -496,7 +496,7 @@ class ImapMailbox(MessageUpdates, OAuthMailConnector, WakeOnChange):
             if not size:
                 raise Unavailable()
             if size[b"RFC822.SIZE"] > MAIL_SIZE_LIMIT:
-                raise HubError("Черновик превышает лимит чтения 40 МиБ.", 413)
+                raise HubError("The draft exceeds the 40 MiB read limit.", 413)
             item = client.fetch([uid], [b"BODY.PEEK[]"]).get(uid)
             if not item:
                 raise Unavailable()
@@ -508,7 +508,7 @@ class ImapMailbox(MessageUpdates, OAuthMailConnector, WakeOnChange):
         name, epoch = json.loads(location)
         payload = mail.as_bytes(policy=policy.SMTP)
         if len(payload) > MAIL_SIZE_LIMIT:
-            raise ProviderRejected("Черновик превышает лимит 40 МиБ.", 413)
+            raise ProviderRejected("The draft exceeds the 40 MiB limit.", 413)
         with self.drafts_session(location, writable=True) as client:
             old_uid = self.draft_uid(client, previous) if previous is not None else None
             # A failed APPEND must leave the previous draft intact.
@@ -582,7 +582,7 @@ class ImapMailbox(MessageUpdates, OAuthMailConnector, WakeOnChange):
                 getattr(exc, "smtp_code", None),
             )
             raise ProviderRejected(
-                f"{self.label}: SMTP отклонил отправку письма.", 502
+                f"The SMTP server rejected the outgoing email for {self.label}.", 502
             ) from None
         except smtplib.SMTPException as exc:
             raise SourceFailure("SMTP") from exc
@@ -644,7 +644,7 @@ class MailRuConnector(ImapMailbox):
                 status, _ = connection._command_complete("STATUS", tag)
                 if status != "OK":
                     raise HubError(
-                        f"Mail.ru отклонил IMAP STATUS ({status}). Список папок неполный.",
+                        f"Mail.ru rejected IMAP STATUS ({status}). The folder list is incomplete.",
                         502,
                     )
             _, raw = connection.response("STATUS")
@@ -659,7 +659,7 @@ class MailRuConnector(ImapMailbox):
         remaining = set(names)
         if len(replies) != 2 * len(names):
             raise HubError(
-                f"Mail.ru вернул {len(replies)} элементов STATUS для {len(names)} папок.",
+                f"Mail.ru returned {len(replies)} STATUS entries for {len(names)} folders.",
                 502,
             )
         for name, fields in batched(replies, 2):
@@ -670,7 +670,7 @@ class MailRuConnector(ImapMailbox):
                 or len(fields) % 2
             ):
                 raise HubError(
-                    "Mail.ru вернул повторную, неизвестную или некорректную запись STATUS.",
+                    "Mail.ru returned a duplicate, unknown or invalid STATUS entry.",
                     502,
                 )
             remaining.remove(label)
@@ -683,14 +683,14 @@ class MailRuConnector(ImapMailbox):
             messages = counts.get(b"MESSAGES")
             if not isinstance(epoch, int) or not isinstance(messages, int):
                 raise HubError(
-                    "Неполный ответ Mail.ru на STATUS (UIDVALIDITY MESSAGES).", 502
+                    "Incomplete response from Mail.ru to STATUS (UIDVALIDITY MESSAGES).", 502
                 )
             yield label, epoch, messages
 
 
 class YandexConnector(ImapMailbox):
     id = "yandex"
-    label = "Яндекс Почта"
+    label = "Yandex Mail"
     imap_host = "imap.yandex.ru"
     smtp_host = "smtp.yandex.ru"
     oauth = MailOAuth(

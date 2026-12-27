@@ -24,7 +24,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(
-    title="Data Hub", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
+    title="DataHub", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
 )
 app.add_middleware(
     TrustedHostMiddleware, allowed_hosts=[urlsplit(config.PUBLIC_URL).hostname]

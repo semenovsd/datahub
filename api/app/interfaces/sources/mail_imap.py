@@ -109,7 +109,7 @@ def special_folder(listing: Listing, role: bytes) -> str:
     """Only trust one explicitly advertised special-use mailbox, never a guessed name."""
     names = [name for flags, _, name in listing if role in {f.lower() for f in flags}]
     if len(names) != 1:
-        raise ProviderRejected("Почтовый сервер не определил системную папку.", 409)
+        raise ProviderRejected("The mail server could not identify the system folder.", 409)
     return names[0]
 
 
@@ -158,7 +158,7 @@ def new_folder_name(listing: Listing, name: str, policy: AccessPolicy | None) ->
         if current.casefold() == name.casefold() or (
             delimiter and delimiter.decode("ascii") in name
         ):
-            raise ProviderRejected("Нужно уникальное имя папки верхнего уровня.", 409)
+            raise ProviderRejected("Specify a unique top-level folder name.", 409)
     return name
 
 
@@ -197,7 +197,7 @@ def transfer_target(
 
 def require_uidplus(client: IMAPClient) -> None:
     if not client.has_capability("UIDPLUS"):
-        raise ProviderRejected("Для адресного удаления нужен IMAP UIDPLUS.", 409)
+        raise ProviderRejected("Deleting individual messages requires IMAP UIDPLUS.", 409)
 
 
 def remove_uids(client: IMAPClient, uids: list[int]) -> None:

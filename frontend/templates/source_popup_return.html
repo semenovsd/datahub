@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 
-{% block title %}Возврат в кабинет · Data Hub{% endblock %}
+{% block title %}Return to dashboard · DataHub{% endblock %}
 {% block notices %}{% endblock %}
 {% block content %}
 <article class="form-card" data-mail-return="{{ window_id }}">
     <header class="form-heading">
-        <h1>Возврат в кабинет</h1>
-        <p class="muted">Если окно осталось открытым, проверьте результат в разделе «Источники».</p>
+        <h1>Return to dashboard</h1>
+        <p class="muted">If this window stays open, check the result under Sources.</p>
     </header>
-    <a class="button full" href="/">К источникам {{ icon('arrow-right') }}</a>
+    <a class="button full" href="/">Back to sources {{ icon('arrow-right') }}</a>
 </article>
 <script defer src="{{ assets['mail-connect.js'] }}"></script>
 {% endblock %}

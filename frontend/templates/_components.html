@@ -1,13 +1,13 @@
 {% from "_icons.html" import icon, provider_icon %}
 
 {% set actions = {
-    'messages_search': 'Поиск', 'messages_get': 'Чтение', 'message.received': 'Уведомления',
-    'messages_reply': 'Ответы', 'messages_trash': 'Перенос в корзину', 'mail_send': 'Отправка писем',
-    'chat_send': 'Отправка в чат', 'telegram.message.forward': 'Пересылка',
-    'telegram.reaction.add': 'Реакции', 'whatsapp.message.forward': 'Пересылка',
-    'whatsapp.reaction.add': 'Реакции', 'hub_discover': 'Обзор источников',
-    'commands_get': 'Статус команды', 'events/subscribe': 'Создание подписки',
-    'events/unsubscribe': 'Отмена подписки'
+    'messages_search': 'Search', 'messages_get': 'Read', 'message.received': 'Notifications',
+    'messages_reply': 'Reply', 'messages_trash': 'Move to Trash', 'mail_send': 'Send email',
+    'chat_send': 'Send to chat', 'telegram.message.forward': 'Forward',
+    'telegram.reaction.add': 'React', 'whatsapp.message.forward': 'Forward',
+    'whatsapp.reaction.add': 'React', 'hub_discover': 'Browse sources',
+    'commands_get': 'Command status', 'events/subscribe': 'Create subscription',
+    'events/unsubscribe': 'Cancel subscription'
 } %}
 
 {% macro account(channel) %}
@@ -22,7 +22,7 @@
 
 {% macro revoke(kind, id, label, description, agent=none) %}
 <details class="menu">
-    <summary aria-label="Действия · {{ label }}" class="icon-button">{{ icon('more', 20) }}</summary>
+    <summary aria-label="Actions · {{ label }}" class="icon-button">{{ icon('more', 20) }}</summary>
     <form method="post" action="/revoke/{{ kind }}/{{ id }}/{% if agent %}?agent={{ agent }}{% endif %}" data-confirm="{{ description }}">
         {% include "_csrf.html" %}
         <button class="ghost danger">{{ icon('trash', 16) }} {{ label }}</button>
@@ -32,13 +32,13 @@
 
 {% macro choose_agent() %}
 <form class="chooser" method="get">
-    <label for="agent">Агент</label>
+    <label for="agent">Agent</label>
     <select id="agent" name="agent" data-submit>
         {% for agent in integrations %}
             <option value="{{ agent.id }}" {% if selected.id == agent.id %}selected{% endif %}>{{ agent.name }}</option>
         {% endfor %}
     </select>
-    <noscript><button>Показать</button></noscript>
+    <noscript><button>Show</button></noscript>
 </form>
 {% endmacro %}
 
@@ -46,14 +46,14 @@
 <section class="panel empty">
     {% if not channels %}
         {{ icon('sources', 32) }}
-        <h2>Подключите источник</h2>
-        <p>Добавьте аккаунт почты, Telegram или WhatsApp, чтобы настроить доступ.</p>
-        <a class="button" href="/#connect">{{ icon('plus') }} Добавить источник</a>
+        <h2>Connect a source</h2>
+        <p>Add an email, Telegram or WhatsApp account to set up access.</p>
+        <a class="button" href="/#connect">{{ icon('plus') }} Add source</a>
     {% else %}
         {{ icon('agents', 32) }}
-        <h2>Добавьте первого агента</h2>
-        <p>Для каждого агента можно выбрать свои аккаунты и разрешённые действия.</p>
-        <a class="button" href="/integrations/new/">{{ icon('plus') }} Добавить агента</a>
+        <h2>Add your first agent</h2>
+        <p>Choose accounts and allowed actions for each agent.</p>
+        <a class="button" href="/integrations/new/">{{ icon('plus') }} Add agent</a>
     {% endif %}
 </section>
 {% endmacro %}

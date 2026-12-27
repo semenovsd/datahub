@@ -70,7 +70,7 @@ async def sign_in(db: AsyncSession, username: str, password: str) -> Owner:
         or not user.is_active
         or not await run_in_threadpool(matches_password, password, user.password)
     ):
-        raise HubError("Неверное имя пользователя или пароль.", 400)
+        raise HubError("Incorrect username or password.", 400)
     user.last_login = now()
     return user
 
@@ -84,18 +84,18 @@ async def register(
         or len(name) > 150
         or not all(c.isalnum() or c in "@.+-_" for c in name)
     ):
-        raise HubError("Укажите корректное имя пользователя.")
+        raise HubError("Enter a valid username.")
     if password != confirmation:
-        raise HubError("Введённые пароли различаются.")
+        raise HubError("The passwords do not match.")
     if (
         len(password) < 8
         or SequenceMatcher(None, name.lower(), password.lower()).quick_ratio() >= 0.7
     ):
         raise HubError(
-            "Используйте пароль из 8 или более символов, отличный от имени пользователя."
+            "Choose a password of at least 8 characters that differs from your username."
         )
     if password.lower().strip() in common_passwords():
-        raise HubError("Этот пароль слишком распространён.")
+        raise HubError("This password is too common.")
     encoded = await run_in_threadpool(password_hash, password)
     user = await db.scalar(
         insert(Owner)
@@ -115,5 +115,5 @@ async def register(
         .returning(Owner)
     )
     if user is None:
-        raise HubError("Это имя пользователя уже занято.")
+        raise HubError("This username is already taken.")
     return user

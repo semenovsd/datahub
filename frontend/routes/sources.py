@@ -48,7 +48,7 @@ async def connect(request: Request, db: DB, provider: str) -> Response:
         method_id if method_id is not None else cls.methods[0].id
     )
     if request.url.path.endswith("/authorize") and not method.redirect:
-        raise HubError("Этот способ подключения не использует OAuth.")
+        raise HubError("This connection method does not use OAuth.")
     display = describe_method(cls, method)
     if request.method == "GET" and not method.redirect:
         return page(
@@ -70,7 +70,7 @@ async def connect(request: Request, db: DB, provider: str) -> Response:
                 mail_registration=cls.registration_url,
                 status=503,
             )
-        raise HubError(f"Подключение {cls.label} по OAuth пока недоступно.", 503)
+        raise HubError(f"OAuth access for {cls.label} is currently unavailable.", 503)
     submitted: dict[str, str] = {}
     if request.method == "POST":
         form = await request.form()
@@ -112,7 +112,7 @@ async def callback(request: Request, db: DB, provider: str) -> Response:
     else:
         code = request.query_params.get("code")
         if not code or request.query_params.get("error"):
-            raise HubError(f"{cls.label} не выдал код авторизации.")
+            raise HubError(f"{cls.label} did not return an authorization code.")
         source = await run_in_threadpool(
             cls.complete_redirect,
             owner.id,
@@ -152,7 +152,7 @@ async def challenge(request: Request, db: DB, identifier: UUID) -> Response:
             return RedirectResponse(f"/connect/channel/{identifier}/", 303)
         answer = str(submitted.get("answer", ""))
         if not answer:
-            raise HubError("Введите ответ для продолжения подключения.")
+            raise HubError("Enter a response to continue connecting.")
     try:
         step = await run_in_threadpool(connector.challenge, answer)
     except ProviderRejected as exc:
@@ -182,7 +182,7 @@ async def locations(request: Request, db: DB, identifier: UUID) -> Response:
     owner = await require_owner(request, db)
     source = await owned_source(db, owner.id, identifier)
     if source.status not in ("ready", "sync_gap"):
-        raise HubError("Подключение недоступно.", 404)
+        raise HubError("Connection unavailable.", 404)
     if request.method == "POST":
         form = await request.form()
         await observe(

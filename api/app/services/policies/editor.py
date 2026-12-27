@@ -37,7 +37,7 @@ def operation_labels(
         if not isinstance(action, SearchSummary)
     }
     for event in events:
-        labels[event] = "Уведомления о новых сообщениях" if event == EVENT else event
+        labels[event] = "New message notifications" if event == EVENT else event
     return labels
 
 
@@ -88,7 +88,7 @@ class PolicyEditor:
         }
         previous_locations.update(self.stored.exclusions.locations)
         self.location_choices = {
-            native: f"{native} (сейчас недоступно)"
+            native: f"{native} (currently unavailable)"
             for native in sorted(previous_locations - self.locations.keys())
         }
         self.location_choices.update(self.locations)
@@ -101,7 +101,7 @@ class PolicyEditor:
         previous_operations.update(self.stored.exclusions.operations)
         self.operations.update(
             {
-                op: f"{op} (сейчас недоступно)"
+                op: f"{op} (currently unavailable)"
                 for op in sorted(previous_operations - self.operations.keys())
             }
         )
@@ -135,17 +135,17 @@ class PolicyEditor:
                 if rule.sender:
                     addresses([rule.sender])
             elif rule.recipients or rule.any_recipient:
-                raise HubError("Этот источник не поддерживает почтовых адресатов.")
+                raise HubError("This source does not support email recipients.")
             if (rule.forward_to or rule.any_destination) and not self.forward:
-                raise HubError("Этот источник не поддерживает пересылку в чат.")
+                raise HubError("This source does not support forwarding to a chat.")
             if rule.reactions and not self.reactions:
-                raise HubError("Этот источник не поддерживает реакции.")
+                raise HubError("This source does not support reactions.")
         if missing := operations - self.operations.keys():
             raise HubError(
-                "Недоступные действия источника — " + ", ".join(sorted(missing))
+                "Unavailable source actions — " + ", ".join(sorted(missing))
             )
         if missing := locations - self.location_choices.keys():
-            raise HubError("Недоступные папки или чаты — " + ", ".join(sorted(missing)))
+            raise HubError("Unavailable folders or chats — " + ", ".join(sorted(missing)))
 
     def event_scopes(
         self, draft: PolicyDraft, consumer_id: UUID, source_id: UUID

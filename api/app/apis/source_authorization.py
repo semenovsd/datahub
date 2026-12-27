@@ -39,7 +39,7 @@ async def start_connection(
         try:
             popup = str(UUID(popup))
         except ValueError as exc:
-            raise HubError("Некорректный идентификатор окна подключения.") from exc
+            raise HubError("Invalid connection window ID.") from exc
     step = await run_in_threadpool(connector.connect, owner_id, method, fields)
     if isinstance(step, AuthorizationRedirect):
         db.add(
@@ -84,9 +84,9 @@ async def consume_handoff(
     await db.commit()
     if encrypted is None:
         raise HubError(
-            "Не удалось подтвердить OAuth-сессию. Начните подключение заново."
+            "Could not verify the OAuth session. Start the connection again."
         )
     binding = unseal(encrypted)
     if binding["owner"] != owner_id:
-        raise HubError("Владелец подключения изменился.", 403)
+        raise HubError("The connection owner has changed.", 403)
     return binding

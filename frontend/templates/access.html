@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 {% from "_components.html" import account, actions, choose_agent, revoke, setup_missing with context %}
-{% block title %}Доступ · Data Hub{% endblock %}
+{% block title %}Access · DataHub{% endblock %}
 {% block content %}
 <header class="page-heading">
     <div>
-        <h1>Доступ</h1>
-        <p>Выберите агента и настройте его права для каждого аккаунта.</p>
+        <h1>Access</h1>
+        <p>Select an agent to set its permissions for each account.</p>
     </div>
     {% if selected %}{{ choose_agent() }}{% endif %}
 </header>
@@ -14,8 +14,8 @@
 <section class="panel list">
     <header class="list-heading">
         <div>
-            <h2>Права агента «{{ selected.name }}»</h2>
-            <p class="muted">Папки, чаты и ограничения указаны в правилах каждого аккаунта.</p>
+            <h2>Permissions for “{{ selected.name }}”</h2>
+            <p class="muted">Each account has rules for folders, chats and restrictions.</p>
         </div>
     </header>
     {% for channel in channels %}
@@ -23,26 +23,26 @@
         <article class="item access-row" id="source-{{ channel.id }}">
             {{ account(channel) }}
             {% if request.query_params.get('saved') == channel.id|string %}
-                <p class="notice" role="status">{{ icon('check') }} Права сохранены</p>
+                <p class="notice" role="status">{{ icon('check') }} Permissions saved</p>
             {% endif %}
             {% if channel.status in ('ready', 'sync_gap') %}
                 <div class="tags">
                     {% for key, label in rights.get(channel.id, {}).items() %}
                         <span class="tag" title="{{ label }}">{{ actions.get(key, label) }}</span>
                     {% else %}
-                        <span class="muted">{{ icon('lock', 15) }} Нет доступа</span>
+                        <span class="muted">{{ icon('lock', 15) }} No access</span>
                     {% endfor %}
                 </div>
                 <a class="button secondary" href="/integrations/{{ selected.id }}/channels/{{ channel.id }}/">
-                    {{ 'Изменить права' if rights.get(channel.id) else 'Дать доступ' }} {{ icon('arrow-right', 16) }}
+                    {{ 'Edit permissions' if rights.get(channel.id) else 'Grant access' }} {{ icon('arrow-right', 16) }}
                 </a>
             {% else %}
-                <span class="status caution">Нужен вход</span>
-                <a class="button secondary" href="/connect/channel/{{ channel.id }}/">Продолжить вход</a>
+                <span class="status caution">Sign-in required</span>
+                <a class="button secondary" href="/connect/channel/{{ channel.id }}/">Continue sign-in</a>
             {% endif %}
             {% if policy %}
-                {{ revoke('policy', policy.id, 'Отозвать права',
-                    'Отозвать у агента «' ~ selected.name ~ '» доступ к «' ~ channel.name ~ '»? Подписки этой пары будут отключены.', selected.id) }}
+                {{ revoke('policy', policy.id, 'Revoke access',
+                    'Revoke access for “' ~ selected.name ~ '” to “' ~ channel.name ~ '”? This will disable subscriptions for this agent and account.', selected.id) }}
             {% endif %}
         </article>
     {% endfor %}

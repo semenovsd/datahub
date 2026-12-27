@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 
-{% block title %}Права доступа · {{ consumer }} · Data Hub{% endblock %}
+{% block title %}Permissions · {{ consumer }} · DataHub{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ assets['policy.css'] }}">{% endblock %}
 
 {% set basic = ('messages_search', 'messages_get', 'message.received') %}
@@ -10,7 +10,7 @@
 
 {% macro scope_filter() %}
     {% if location_choices|length > 12 %}
-        {% set hint = 'Поиск по названию' if mail else 'Поиск по названию или ID' %}
+        {% set hint = 'Search by name' if mail else 'Search by name or ID' %}
         <input class="scope-filter" type="search" hidden autocomplete="off"
                placeholder="{{ hint }}" aria-label="{{ hint }}">
     {% endif %}
@@ -25,10 +25,10 @@
         <label for="{{ name }}">{{ title }}</label>
         {{ scope_filter() }}
         <select id="{{ name }}" name="{{ name }}">
-            <option value="">{{ 'Выберите папку или метку' if mail else 'Выберите чат' }}</option>
+            <option value="">{{ 'Choose a folder or label' if mail else 'Choose a chat' }}</option>
             {% if not destination %}
                 <option value="all" {% if current == '' %}selected{% endif %}>
-                    {{ 'Все доступные папки и метки' if mail else 'Все доступные чаты' }}
+                    {{ 'All available folders and labels' if mail else 'All available chats' }}
                 </option>
             {% endif %}
             {% for key, label in location_choices.items() %}
@@ -51,59 +51,59 @@
     {% set conditions = rule and (rule.sender or rule.recipients or rule.any_recipient or rule.forward_to or rule.any_destination or rule.reactions) %}
     <section class="panel policy-rule">
         <div class="rule-heading">
-            <h2>Правило <span class="rule-number">{{ index + 1 if index is number }}</span></h2>
+            <h2>Rule <span class="rule-number">{{ index + 1 if index is number }}</span></h2>
             <label class="remove-rule">
                 <input type="checkbox" name="{{ prefix }}DELETE">
-                <span>{{ icon('trash', 16) }} Убрать</span>
-                <span>Вернуть правило</span>
+                <span>{{ icon('trash', 16) }} Remove</span>
+                <span>Restore rule</span>
             </label>
         </div>
-        <p class="rule-removed">Правило будет удалено при сохранении.</p>
+        <p class="rule-removed">This rule will be removed when you save.</p>
         <div class="rule-fields">
-            {{ scope_select(prefix ~ 'location', 'Папка или метка' if mail else 'Чат', rule.location if rule else none) }}
+            {{ scope_select(prefix ~ 'location', 'Folder or label' if mail else 'Chat', rule.location if rule else none) }}
             <div>
-                <h3>Разрешённые действия</h3>
+                <h3>Allowed actions</h3>
                 {% for key in basic if key in operations %}
                     {{ operation(prefix ~ 'operations', key, selected) }}
                 {% endfor %}
             </div>
             <details class="policy-details" {% if conditions or advanced|select('in', selected)|list %}open{% endif %}>
-                <summary>Другие действия и условия {{ icon('chevron-down') }}</summary>
+                <summary>More actions and conditions {{ icon('chevron-down') }}</summary>
                 {% for key in advanced %}
                     {{ operation(prefix ~ 'operations', key, selected) }}
                 {% endfor %}
                 {% if mail %}
                     <div class="condition" data-actions="{{ recipient_actions|join(' ') }}">
-                        <label>Кому можно писать
-                            <input name="{{ prefix }}recipients" placeholder="Адреса через запятую"
+                        <label>Allowed recipients
+                            <input name="{{ prefix }}recipients" placeholder="Comma-separated email addresses"
                                    value="{{ rule.recipients|join(', ') if rule else '' }}">
                         </label>
                         <label class="policy-check">
                             <input type="checkbox" name="{{ prefix }}any_recipient" {% if rule and rule.any_recipient %}checked{% endif %}>
-                            Разрешить любых адресатов
+                            Allow any recipient
                         </label>
-                        <p>Без адресатов агент не сможет отправлять письма и отвечать на них.</p>
+                        <p>Without recipients, the agent cannot send or reply to emails.</p>
                     </div>
                 {% endif %}
                 {% if forward %}
                     <div class="condition" data-actions="{{ forward|join(' ') }}">
-                        {{ scope_select(prefix ~ 'forward_to', 'Папка или метка назначения' if mail else 'Куда можно пересылать', rule.forward_to if rule else none, true) }}
+                        {{ scope_select(prefix ~ 'forward_to', 'Destination folder or label' if mail else 'Forwarding destinations', rule.forward_to if rule else none, true) }}
                         <label class="policy-check">
                             <input type="checkbox" name="{{ prefix }}any_destination" {% if rule and rule.any_destination %}checked{% endif %}>
-                            {{ 'В любую доступную папку или метку' if mail else 'В любой доступный чат' }}
+                            {{ 'Any available folder or label' if mail else 'Any available chat' }}
                         </label>
                     </div>
                 {% endif %}
                 {% if reactions %}
-                    <label class="condition" data-actions="{{ reactions|join(' ') }}">Разрешённые реакции
-                        <input name="{{ prefix }}reactions" placeholder="Через пробел"
+                    <label class="condition" data-actions="{{ reactions|join(' ') }}">Allowed reactions
+                        <input name="{{ prefix }}reactions" placeholder="Separate with spaces"
                                value="{{ rule.reactions|join(' ') if rule else '' }}">
-                        <span>Оставьте поле пустым, чтобы разрешить любые реакции.</span>
+                        <span>Leave blank to allow all reactions.</span>
                     </label>
                 {% endif %}
-                <label class="condition">Только сообщения от отправителя
+                <label class="condition">Only messages from this sender
                     <input name="{{ prefix }}sender" maxlength="320" value="{{ rule.sender if rule else '' }}"
-                           placeholder="{{ 'Адрес электронной почты' if mail else 'ID отправителя' }}">
+                           placeholder="{{ 'Email address' if mail else 'Sender ID' }}">
                 </label>
             </details>
         </div>
@@ -113,8 +113,8 @@
 {% block content %}
 <header class="page-heading">
     <div>
-        <a class="breadcrumb" href="/access/?agent={{ request.path_params.consumer_id }}">{{ icon('arrow-left', 16) }} К списку прав</a>
-        <h1>Права доступа</h1>
+        <a class="breadcrumb" href="/access/?agent={{ request.path_params.consumer_id }}">{{ icon('arrow-left', 16) }} Back to access</a>
+        <h1>Permissions</h1>
         <p class="policy-pair"><strong>{{ consumer }}</strong> <span>→</span> {{ source }}</p>
     </div>
 </header>
@@ -124,7 +124,7 @@
     <input id="id_rules-TOTAL_FORMS" type="hidden" name="rules-TOTAL_FORMS" value="{{ policy.rules|length or 1 }}">
     <div class="policy-fields">
         {% if 'telegram.chat.status' in operations %}
-            <p class="hint">{{ icon('info') }} Для Telegram также нужен допуск чатов в настройках установки.</p>
+            <p class="hint">{{ icon('info') }} Telegram also requires chat approval in the installation settings.</p>
         {% endif %}
         <div id="policy-rules">
             {% for rule in policy.rules %}
@@ -134,14 +134,14 @@
             {% endfor %}
         </div>
         <template id="empty-rule">{{ rule_fields('__prefix__') }}</template>
-        <button type="button" class="secondary" id="add-rule">{{ icon('plus') }} Добавить правило</button>
+        <button type="button" class="secondary" id="add-rule">{{ icon('plus') }} Add rule</button>
 
         <section class="panel policy-exclusions">
-            <h2>{{ icon('lock') }} Запреты</h2>
-            <p>Запреты действуют во всех правилах выше и имеют приоритет над разрешениями.</p>
+            <h2>{{ icon('lock') }} Restrictions</h2>
+            <p>Restrictions apply across all rules above and override permissions.</p>
             {% set denied = policy.exclusions %}
             <details class="policy-details" {% if denied.operations %}open{% endif %}>
-                <summary>Запретить действия {{ icon('chevron-down') }}</summary>
+                <summary>Block actions {{ icon('chevron-down') }}</summary>
                 {% for key, label in operations.items() %}
                     <label class="policy-check">
                         <input type="checkbox" name="operations" value="{{ key }}" {% if key in denied.operations %}checked{% endif %}>
@@ -151,7 +151,7 @@
             </details>
             {% if location_choices %}
                 <details class="policy-details" {% if denied.locations %}open{% endif %}>
-                    <summary>{{ 'Закрыть папки и метки' if mail else 'Закрыть чаты' }} {{ icon('chevron-down') }}</summary>
+                    <summary>{{ 'Block folders and labels' if mail else 'Block chats' }} {{ icon('chevron-down') }}</summary>
                     <div class="scope-picker">
                         {{ scope_filter() }}
                         <div class="scope-checks">
@@ -166,24 +166,24 @@
                     </div>
                 </details>
             {% endif %}
-            <label>Скрыть сообщения со словами или фразами
-                <textarea name="keywords" rows="3" placeholder="По одной фразе на строку">{{ denied.keywords|join('\n') }}</textarea>
+            <label>Hide messages containing words or phrases
+                <textarea name="keywords" rows="3" placeholder="One phrase per line">{{ denied.keywords|join('\n') }}</textarea>
             </label>
         </section>
     </div>
 
     <aside class="panel policy-preview" id="policy-preview">
-        <h2>{{ icon('shield', 20) }} Итоговые права</h2>
+        <h2>{{ icon('shield', 20) }} Effective permissions</h2>
         <div aria-live="polite">
             <div id="policy-summary">
-                {% if preview %}<p>Предпросмотр. Изменения ещё не сохранены.</p>{% endif %}
+                {% if preview %}<p>Preview. Changes have not been saved.</p>{% endif %}
                 <ul>{% for line in summary %}<li>{{ line }}</li>{% endfor %}</ul>
             </div>
-            <p id="policy-dirty" hidden>Вы изменили правила. Обновите сводку, чтобы проверить права перед сохранением.</p>
+            <p id="policy-dirty" hidden>Rules have changed. Refresh the summary to review permissions before saving.</p>
         </div>
         <div class="policy-buttons">
-            <button type="submit" class="secondary" name="intent" value="preview" formaction="#policy-preview">Обновить сводку</button>
-            <button type="submit" name="intent" value="save">{{ icon('check') }} Сохранить права</button>
+            <button type="submit" class="secondary" name="intent" value="preview" formaction="#policy-preview">Refresh summary</button>
+            <button type="submit" name="intent" value="save">{{ icon('check') }} Save permissions</button>
         </div>
     </aside>
 </form>

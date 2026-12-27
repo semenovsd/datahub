@@ -515,7 +515,7 @@ class TelegramSessions:
                     "api_id": application.api_id,
                     "api_hash": application.api_hash,
                     "system_language_code": "en",
-                    "device_model": "Data Hub",
+                    "device_model": "DataHub",
                     "application_version": "1.0",
                 },
             )

@@ -69,9 +69,9 @@ class GmailConnector(MessageUpdates, OAuthMailConnector, WebhookSource):
             for a in OAuthMailConnector.actions
             if a.id not in {"mail.message.move", "mail.message.copy"}
         ),
-        MailChange("move", "Сменить метку письма", GmailMove),
-        MailChange("label_add", "Добавить метку письма", Destination),
-        MailChange("label_remove", "Снять метку письма", Destination),
+        MailChange("move", "Change an email label", GmailMove),
+        MailChange("label_add", "Add a label to an email", Destination),
+        MailChange("label_remove", "Remove a label from an email", Destination),
     )
     id = "gmail"
     label = "Gmail"
@@ -111,13 +111,13 @@ class GmailConnector(MessageUpdates, OAuthMailConnector, WebhookSource):
                 timeout=25,
             )
         except httpx.RequestError as exc:
-            raise HubError(f"Gmail не подтвердил запрос к {path}.", 502) from exc
+            raise HubError(f"Gmail did not confirm the request to {path}.", 502) from exc
         if response.status_code == 404:
             raise Unavailable()
         if 400 <= response.status_code < 500:
-            raise ProviderRejected("Gmail отклонил запрос.", 403)
+            raise ProviderRejected("Gmail rejected the request.", 403)
         if not response.is_success:
-            raise HubError("Gmail отклонил запрос.", 502)
+            raise HubError("Gmail rejected the request.", 502)
         if not response.content and (
             path in {"/stop", "/messages/batchModify"} or method == "DELETE"
         ):
@@ -125,9 +125,9 @@ class GmailConnector(MessageUpdates, OAuthMailConnector, WebhookSource):
         try:
             body: object = response.json()
         except ValueError as exc:
-            raise HubError(f"Gmail вернул некорректный JSON для {path}.", 502) from exc
+            raise HubError(f"Gmail returned invalid JSON for {path}.", 502) from exc
         if not isinstance(body, dict):
-            raise HubError(f"Gmail вернул некорректный объект для {path}.", 502)
+            raise HubError(f"Gmail returned an invalid object for {path}.", 502)
         return body
 
     def locations(self) -> dict[str, str]:
@@ -173,7 +173,7 @@ class GmailConnector(MessageUpdates, OAuthMailConnector, WebhookSource):
                 f"/messages/{native}", {"format": "metadata", "fields": "sizeEstimate"}
             )
             if metadata.get("sizeEstimate", 0) > MAIL_SIZE_LIMIT:
-                raise HubError("Письмо превышает лимит чтения 40 МиБ.", 413)
+                raise HubError("The email exceeds the 40 MiB read limit.", 413)
         entry = self.request(
             f"/messages/{native}",
             {"format": "raw"} if body else {"format": "full", "fields": MESSAGE_FIELDS},
@@ -271,7 +271,7 @@ class GmailConnector(MessageUpdates, OAuthMailConnector, WebhookSource):
             if operation == "move":
                 if location == destination:
                     raise ProviderRejected(
-                        "Метки источника и назначения совпадают.", 409
+                        "Source and destination labels are identical.", 409
                     )
                 if location != "INBOX":
                     self._user_label(location)
@@ -310,7 +310,7 @@ class GmailConnector(MessageUpdates, OAuthMailConnector, WebhookSource):
     def _folder_name(arguments: Fields) -> str:
         name = str(arguments["name"])
         if "/" in name:
-            raise ProviderRejected("Используйте имя метки без вложенного пути.", 409)
+            raise ProviderRejected("Use a label name without a nested path.", 409)
         return name
 
     def create_folder(self, location: str, arguments: Fields) -> None:
@@ -352,7 +352,7 @@ class GmailConnector(MessageUpdates, OAuthMailConnector, WebhookSource):
         if entry.get("sizeEstimate", 0) > MAIL_SIZE_LIMIT or len(entry["raw"]) > 4 * (
             (MAIL_SIZE_LIMIT + 2) // 3
         ):
-            raise HubError("Черновик превышает лимит 40 МиБ.", 413)
+            raise HubError("The draft exceeds the 40 MiB limit.", 413)
         return base64.urlsafe_b64decode(entry["raw"] + "===")
 
     def store_draft(
@@ -436,7 +436,7 @@ class GmailConnector(MessageUpdates, OAuthMailConnector, WebhookSource):
             or not subscription
             or payload.get("subscription") != subscription
         ):
-            raise HubError("Google Pub/Sub не настроен.", 403)
+            raise HubError("Google Pub/Sub is not configured.", 403)
         try:
             scheme, token = authorization.split(" ", 1)
             if scheme.lower() != "bearer":
@@ -448,7 +448,7 @@ class GmailConnector(MessageUpdates, OAuthMailConnector, WebhookSource):
                 claims.get("email") != account
                 or claims.get("email_verified") is not True
             ):
-                raise HubError("Отправитель Pub/Sub не подтверждён.", 403)
+                raise HubError("Could not verify the Pub/Sub sender.", 403)
             signal = json.loads(
                 base64.b64decode(payload["message"]["data"], validate=True)
             )
@@ -457,4 +457,4 @@ class GmailConnector(MessageUpdates, OAuthMailConnector, WebhookSource):
                 raise ValueError("Missing mailbox identity")
             return email
         except (ValueError, KeyError, TypeError) as exc:
-            raise HubError("Некорректное уведомление Pub/Sub.", 403) from exc
+            raise HubError("Invalid Pub/Sub notification.", 403) from exc

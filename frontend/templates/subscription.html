@@ -1,35 +1,35 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Новая подписка · Data Hub{% endblock %}
+{% block title %}New subscription · DataHub{% endblock %}
 {% block content %}
 <article class="form-card">
-    <a class="breadcrumb" href="/subscriptions/?agent={{ consumer.id }}">{{ icon('arrow-left') }} Подписки</a>
+    <a class="breadcrumb" href="/subscriptions/?agent={{ consumer.id }}">{{ icon('arrow-left') }} Subscriptions</a>
     <header class="form-heading">
-        <h1>Новая подписка</h1>
+        <h1>New subscription</h1>
         <p>{{ consumer.name }} · {{ channel.name }}</p>
     </header>
     {% if locations %}
         <form method="post" class="stack">
             {% include "_csrf.html" %}
-            <label class="field">Папка или чат
+            <label class="field">Folder or chat
                 <select required name="location">
                     {% for id, label in locations.items() %}<option value="{{ id }}">{{ label|folder if mail else label }}</option>{% endfor %}
                 </select>
             </label>
-            <label class="field">Адрес получателя
+            <label class="field">Delivery URL
                 <input required type="url" name="callback" placeholder="https://example.org/webhook">
-                <small>Публичный HTTPS-адрес. Получатель должен вернуть значение <code>challenge</code> из проверочного запроса.</small>
+                <small>Use a public HTTPS URL. The receiver must return the value of <code>challenge</code> from the verification request.</small>
             </label>
-            <label class="field">Ключ Standard Webhooks
+            <label class="field">Standard Webhooks key
                 <input required type="password" name="secret" placeholder="whsec_…" autocomplete="off">
-                <small>Префикс whsec_ и ключ длиной 24–64 байта в Base64.</small>
+                <small>Use the whsec_ prefix followed by a Base64-encoded key of 24–64 bytes.</small>
             </label>
-            <p class="muted">Подписка действует семь дней. Чтобы продлить её, повторите регистрацию с той же папкой или чатом и адресом до окончания срока.</p>
-            <button>Создать подписку</button>
+            <p class="muted">Subscriptions last seven days. To renew, register the same folder or chat and URL again before expiry.</p>
+            <button>Create subscription</button>
         </form>
     {% else %}
-        <p class="notice warning">Нет доступных папок или чатов. Проверьте права агента на уведомления и доступность источника.</p>
-        <a class="button" href="/integrations/{{ consumer.id }}/channels/{{ channel.id }}/">Настроить права</a>
+        <p class="notice warning">No folders or chats are available. Check the agent’s notification permissions and source availability.</p>
+        <a class="button" href="/integrations/{{ consumer.id }}/channels/{{ channel.id }}/">Set up permissions</a>
     {% endif %}
 </article>
 {% endblock %}

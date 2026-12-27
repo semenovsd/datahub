@@ -20,7 +20,7 @@ function enableScopeSearch(input) {
     function filter() {
         const query = input.value.trim().toLowerCase();
         const matches = items.filter(item => item.textContent.toLowerCase().includes(query));
-        message.textContent = query && !matches.length ? "Совпадений нет" : "";
+        message.textContent = query && !matches.length ? "No matches" : "";
         if (list instanceof HTMLSelectElement) {
             // Keep the selection in the form even if it does not match the query.
             const selected = list.selectedOptions[0] || items[0];
@@ -74,7 +74,7 @@ function validateRule(rule) {
     );
     if (!scope.value && !action && !hasCondition) return true;
 
-    scope.setCustomValidity(scope.value ? "Выберите хотя бы одно действие." : "Выберите область правила.");
+    scope.setCustomValidity(scope.value ? "Select at least one action." : "Select a scope for this rule.");
     scope.reportValidity();
     scope.setCustomValidity("");
     return false;

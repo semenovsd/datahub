@@ -96,7 +96,7 @@ async def require_owner(request: Request, db: AsyncSession) -> Owner:
     owner = await current_owner(request, db)
     if owner is None:
         if request.url.path.startswith("/account/"):
-            raise HubError("Требуется вход владельца.", 401)
+            raise HubError("Sign in as the owner.", 401)
         target = request.url.path + (
             "?" + request.url.query if request.url.query else ""
         )
@@ -152,13 +152,13 @@ async def csrf(request: Request) -> None:
         return
     origin = request.headers.get("origin")
     if origin and origin != PUBLIC_URL:
-        raise HubError("Недопустимый Origin формы.", 403)
+        raise HubError("Invalid form origin.", 403)
     if (
         not LOCAL
         and not origin
         and not request.headers.get("referer", "").startswith(PUBLIC_URL + "/")
     ):
-        raise HubError("Не удалось подтвердить источник формы.", 403)
+        raise HubError("Could not verify the form origin.", 403)
     expected = request.cookies.get(CSRF_COOKIE, "")
     token = request.headers.get("x-csrftoken", "")
     if not token and "application/x-www-form-urlencoded" in request.headers.get(
@@ -175,4 +175,4 @@ async def csrf(request: Request) -> None:
         or not re.fullmatch(r"[A-Za-z0-9]{32}", expected)
         or not secrets.compare_digest(expected, token)
     ):
-        raise HubError("Обновите страницу для подтверждения формы.", 403)
+        raise HubError("Refresh the page and submit the form again.", 403)

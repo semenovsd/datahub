@@ -169,11 +169,11 @@ def recipient_headers(
         if not isinstance(recipients, list) or not all(
             isinstance(address, str) for address in recipients
         ):
-            raise HubError("Некорректный список получателей.")
+            raise HubError("Invalid recipient list.")
         if recipients:
             headers[name] = addresses(recipients)
     if not headers and not draft:
-        raise HubError("Укажите получателя.")
+        raise HubError("Specify a recipient.")
     return headers
 
 
@@ -203,7 +203,7 @@ def attach_file(
     if content_type.lower() == "message/rfc822":
         nested = BytesParser(policy=policy.default).parsebytes(content)
         if not nested.keys() or any(part.defects for part in nested.walk()):
-            raise ProviderRejected("Некорректное вложенное письмо.", 409)
+            raise ProviderRejected("Invalid attached email.", 409)
         mail.add_attachment(nested, subtype="rfc822", filename=filename)
         return
     major, minor = content_type.split("/", 1)
@@ -213,7 +213,7 @@ def attach_file(
 def copy_files(mail: EmailMessage, message: Message) -> None:
     for file in message.attachments:
         if file.content is None:
-            raise ProviderRejected("Не удалось прочитать вложение для пересылки.", 409)
+            raise ProviderRejected("Could not read the attachment for forwarding.", 409)
         attach_file(mail, file.filename, file.content_type, file.content)
 
 
@@ -277,4 +277,4 @@ def native_key(*values: str | int) -> str:
 
 class SourceFailure(HubError):
     def __init__(self, operation: str) -> None:
-        super().__init__(f"Источник не подтвердил операцию {operation}.", 502)
+        super().__init__(f"The source did not confirm the {operation} operation.", 502)

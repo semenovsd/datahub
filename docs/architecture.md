@@ -1,22 +1,22 @@
-# Архитектура Data Hub
+# DataHub architecture
 
-[Начало](../README.md) · [Контракты агентов](agent-interface.md) · [Коннекторы и права](connectors.md) · [Развёртывание](operations.md)
+[Home](../README.md) · [Agent contracts](agent-interface.md) · [Connectors](connectors.md) · [Operations](operations.md)
 
-Data Hub соединяет внешнего агента с аккаунтами владельца. Хост агента управляет моделью, контекстом и запуском задач. Хаб разрешает операции, обращается к провайдерам, исполняет команды и доставляет события. Для поиска по истории агент может обратиться к уже подключённому источнику без предварительной синхронизации всего ящика или чата.
+A client host manages its model and decides when to run an agent. DataHub authorizes operations, contacts providers, executes commands and delivers events. An agent can search a connected source without a full local history import. WhatsApp searches the linked device’s synced history.
 
-## Сервисы и потоки данных
+## Services and data flow
 
-Состав установки задаёт [compose.yaml](../compose.yaml). Сплошные линии показывают основные вызовы и обмен с хранилищем. Пунктиром показана постановка фоновой работы и доставка уведомлений.
+[Compose](../compose.yaml) defines the stack. Solid arrows show direct calls or storage access. Dashed arrows show scheduling and notification delivery.
 
 ```mermaid
 flowchart LR
-    Owner["Владелец"] --> N["nginx"]
-    Host["Хост агента"] --> N
-    N --> UI["frontend · кабинет"]
-    N --> API["api · MCP и HTTP"]
+    Owner["Owner"] --> N["nginx"]
+    Host["Agent host"] --> N
+    N --> UI["frontend · dashboard"]
+    N --> API["api · MCP and HTTP"]
     N --> Admin["backend · Django Admin"]
     UI --> DB[("PostgreSQL")]
-    UI --> Mail["Почта"]
+    UI --> Mail["Mail"]
     Admin --> DB
     API --> DB
     API --> Mail
@@ -27,7 +27,7 @@ flowchart LR
     W -.-> Q
     W --> DB
     W --> Mail
-    W -.-> Hook["Получатель вебхука"]
+    W -.-> Hook["Webhook receiver"]
     Obs --> DB
     Obs --> Mail
     Obs <--> TG["Telegram · TDLib"]
@@ -38,97 +38,93 @@ flowchart LR
     WA --> Store[("whatsapp_data")]
 ```
 
-| Сервис | Что он делает | Точка входа |
+| Service | Responsibility | Entry point |
 | --- | --- | --- |
-| `nginx` | Маршрутизация, статика, TLS. Только этот сервис публикует порты на хосте. | [Маршруты](../nginx/routes.conf) |
-| `frontend` | FastAPI и Jinja, регистрация, вход, настройка подключений и прав, согласие OAuth. Использует общие сервисы Python. | [Приложение](../frontend/main.py) |
-| `api` | API владельца, сервисные токены, OAuth для потребителей, Streamable HTTP MCP, HTTP API и входящие уведомления. | [Приложение](../api/app/main.py) |
-| `backend` | Миграции и модели Django, сбор статики и администрирование через `/admin/`. | [Запуск](../backend/entrypoint.sh) |
-| `observer` | Долгоживущие клиенты TDLib, поступление обновлений Telegram, ожидание IMAP IDLE. | [Цикл наблюдения](../observer/main.py) |
-| `whatsapp` | Связанные устройства whatsmeow, QR-коды, синхронизация и адресованные команды. Сервис слушает Unix-сокет в томе `whatsapp_rpc`. | [Точка входа](../whatsapp/main.go) |
-| `worker` | Задачи Celery для команд, сбора изменений, доставки вебхуков и обслуживания данных. | [Задачи](../worker/tasks.py) |
-| `scheduler` | Celery Beat публикует периодические задания. | [Расписание](../scheduler/beat.py) |
-| `postgres`, `rabbitmq` | Состояние, права, аудит и задания в PostgreSQL. Через RabbitMQ передаются задачи Celery. | [Сессии БД](../api/app/models/db/session.py) · [Очередь](../api/app/interfaces/queue.py) |
-| `certbot` | Профиль `tls` для выпуска и продления сертификата через HTTP-01. | [Запуск](../certbot/entrypoint.sh) |
+| `nginx` | Routing, static assets and TLS. Only nginx exposes host ports. | [Routes](../nginx/routes.conf) |
+| `frontend` | FastAPI and Jinja dashboard, registration, sign-in, connections, access rules and OAuth consent. Shares Python services with the API. | [Application](../frontend/main.py) |
+| `api` | Owner API, service tokens, consumer OAuth, Streamable HTTP MCP, REST and incoming signals. | [Application](../api/app/main.py) |
+| `backend` | Django migrations and models, static collection and `/admin/`. | [Startup](../backend/entrypoint.sh) |
+| `observer` | Long-lived TDLib clients, Telegram updates and IMAP IDLE. | [Loop](../observer/main.py) |
+| `whatsapp` | whatsmeow device pairing, QR codes, synchronization and commands. Uses a Unix socket in `whatsapp_rpc`. | [Service](../whatsapp/main.go) |
+| `worker` | Celery commands, collection, webhook deliveries and maintenance. | [Tasks](../worker/tasks.py) |
+| `scheduler` | Periodic work via Celery Beat. | [Schedule](../scheduler/beat.py) |
+| `postgres` and `rabbitmq` | PostgreSQL stores state, rights, audit and work records. RabbitMQ transports Celery tasks. | [Sessions](../api/app/models/db/session.py) · [Queue](../api/app/interfaces/queue.py) |
+| `certbot` | The optional `tls` profile issues and renews certificates over HTTP-01. | [Startup](../certbot/entrypoint.sh) |
 
-В сети `frontend` nginx обращается к веб-сервисам. Сеть `backend_net` объединяет внутренние сервисы, PostgreSQL и RabbitMQ. Для внешних вызовов у прикладных процессов есть сеть `egress`. Том с сеансами TDLib смонтирован только в `observer`.
+nginx reaches web processes over `frontend`. The internal `backend_net` connects services to PostgreSQL and RabbitMQ. Applications use `egress` for external calls. Only the observer mounts the `tdlib` volume for Telegram sessions. The [messaging contract](../api/app/interfaces/sources/MODULE.md) keeps authorization and receipts in Python. A separate WhatsApp process owns linked devices, chat state and synced history. Protect its volume independently of PostgreSQL.
 
-## Данные и ответственность
+## Data ownership
 
-[Контракт мессенджеров](../api/app/interfaces/sources/MODULE.md) сохраняет обработку прав и квитанций в Python. WhatsApp получает через локальный сокет секрет конкретного подключения. Каталог устройства определяется по SHA-256 этого секрета. В каталоге разделены база whatsmeow и локальная история. При отзыве подключения хаб заменяет зашифрованный секрет ключом удаления. С ним возможна только очистка этого каталога. После подтверждения очистки хаб стирает и ключ удаления.
+Django owns the database schema. The [generator](../backend/tools/generate_models.py) builds [SQLAlchemy mappings](../api/app/models/db/generated.py) from the applied schema. Async handlers use `sessions`. Synchronous provider calls and background processes use `provider_sessions`. [Schema changes](operations.md#schema-changes)
 
-Схему определяют приложения Django в [backend](../backend). После миграций [генератор](../backend/tools/generate_models.py) строит [модели SQLAlchemy](../api/app/models/db/generated.py) по применённой схеме. Асинхронные обработчики используют `sessions`, синхронные операции провайдеров и фоновые процессы используют `provider_sessions`. [Порядок изменения схемы](operations.md#изменение-схемы).
-
-| Объект | Какую информацию хранит |
+| Model | Stored information |
 | --- | --- |
-| `Owner`, `OwnerSession` | Владелец, сессия браузера, временное состояние входа через провайдера. |
-| `Source` | Конкретное подключение, провайдер, идентификатор аккаунта, статус и зашифрованные реквизиты. Сохранилось имя таблицы `hub_channel`. |
-| `Consumer`, `Credential` | Потребитель, его активность, версия прав, хеш сервисного токена и хеши учётных данных OAuth. Таблица потребителей называется `hub_integration`. |
-| `SourcePolicy`, `Grant` | Исключения для пары потребителя и источника, отдельные разрешающие правила. |
-| `LocationRef`, `MessageRef` | Соответствие между UUID хаба и ключом объекта внутри источника. Ссылка не даёт доступа. |
-| `Command`, `Audit` | Ключ повтора, отпечаток операции, зашифрованные аргументы ожидающей команды и результат. В аудите фиксируются операция, исход, время и версия прав. |
-| `Position`, `Event` | Курсор источника для области, граница наблюдения владельца и принятые изменения. |
-| `Subscription`, `Delivery` | Адрес и срок подписки, зашифрованный ключ подписи, граница получения, состояние попыток доставки. |
-| `TelegramCall` | Краткоживущий обмен запросами и ответами с процессом, владеющим сеансом TDLib. |
+| `Owner`, `OwnerSession` | Account, browser session and transient provider sign-in state |
+| `Source` | Provider, account identity, status and encrypted credentials for one connection. Uses the existing `hub_channel` table. |
+| `Consumer`, `Credential` | Agent status, permission revision and hashes of service and OAuth tokens. Consumer records use `hub_integration`. |
+| `SourcePolicy`, `Grant` | Exclusions and individual grants for one consumer and source |
+| `LocationRef`, `MessageRef` | Mappings from DataHub UUIDs to provider-native keys. Knowing a reference grants no access. |
+| `Command`, `Audit` | Request key, fingerprint, encrypted pending arguments and result. Audit records operation, time, outcome and revision. |
+| `Position`, `Event` | Provider cursor, monitoring boundary and collected changes |
+| `Subscription`, `Delivery` | Endpoint, expiry, encrypted signing key, delivery boundary and attempts |
+| `TelegramCall` | Short-lived exchanges with the process owning the TDLib session |
 
-Текст сообщений хаб запрашивает у источника по необходимости. В базе остаются ссылки, имена объектов, служебные записи, аргументы команд до завершения и события. TDLib ведёт собственный локальный кэш. При оценке объёма и чувствительности данных учитывайте и базу, и том `tdlib`.
+DataHub fetches content on demand. References, labels, operational records, pending arguments and events remain in the database. Include the TDLib cache and WhatsApp history when assessing storage and sensitivity.
 
-## Вход и проверка доступа
+## Authentication and access
 
-1. Владелец управляет аккаунтами и потребителями в браузерной сессии. Изменения через `/account/` требуют CSRF. Коннектор выполняет вход в почту или Telegram, а владелец выдаёт доступ к каждому источнику отдельно.
-2. Агент предъявляет сервисный токен или токен OAuth для ресурса `/mcp`. Маршруты `/v1` принимают сервисный токен. [Аутентификация](../api/app/services/consumers/credentials.py) возвращает активного потребителя.
-3. [Каталог](../api/app/models/db/catalog.py) разрешает ссылку в пределах доступных источников владельца. [ConsumerSource](../api/app/services/policies/access.py) загружает политику и определяет разрешённую область. Если правил нет, доступ закрыт.
-4. [Политика](../api/app/models/policies.py) проверяет запреты, затем ищет правило, покрывающее действие, область, отправителя и фактических адресатов. При наличии текстовых исключений нужны доступные для проверки текст и подпись. Недоступный для проверки материал исключается. Запрещённая метка Gmail закрывает письмо даже при совпадении другой метки.
-5. Перед возвратом содержимого хаб сверяет активность потребителя, источника и версию прав. Команды и доставка событий проходят повторную проверку перед внешним действием. Уже выданные байты и выполненные у провайдера действия отзыв не отменяет.
+1. The owner uses a browser session with CSRF protection for changes under `/account/`. Register connections and agents separately.
+2. [Authentication](../api/app/services/consumers/credentials.py) resolves an active consumer from a service token or a resource-specific OAuth token on `/mcp`. `/v1` accepts service tokens.
+3. The [catalog](../api/app/models/db/catalog.py) resolves references within available owner sources. [ConsumerSource](../api/app/services/policies/access.py) loads the pair’s policy. An empty policy denies access.
+4. The [policy](../api/app/models/policies.py) checks exclusions first. One grant must cover the operation, location, sender and actual recipients. Where text inspection is required, unavailable text or captions prevent disclosure. A blocked Gmail label overrides an allowed one.
+5. Before returning content, check consumer and source activity and the revision. Recheck before external commands and event delivery. Revocation cannot retract bytes already returned or actions already performed.
 
-[Редактор политики](../api/app/services/policies/editor.py) использует версию потребителя. Сохранение изменений инвалидирует старые курсоры. При отзыве пары закрываются её подписки. При отключении потребителя аннулируются его учётные данные. При отключении источника закрывается доступ для всех его потребителей.
+The [editor](../api/app/services/policies/editor.py) uses optimistic revision checks. Changes invalidate old cursors. Revoking a pair closes its subscriptions. Disabling an agent invalidates its credentials. Disconnecting a source closes access for all its consumers.
 
-## Чтение и поиск
+## Reads and search
 
-Оба транспорта используют [общие операции](../api/app/services/consumers/requests.py). Для MCP дополнительно действуют [бюджет ответа и формат страниц](../api/app/services/consumers/pages.py). Блокирующие вызовы коннектора выполняются в пуле потоков.
+MCP and HTTP use common consumer services, with distinct [page formats](../api/app/services/consumers/pages.py). Blocking connector work runs in a thread pool.
 
-- **Каталог.** Для поиска по доступным названиям [лексический поиск](../api/app/services/consumers/lexical.py) строит индекс SQLite FTS5 в памяти текущего запроса. Нормализация NFKC и сравнение без учёта регистра сохраняют исходный текст для показа. Сначала учитываются точные названия и целые слова, затем подстроки и BM25. Для поиска в DataHub адаптирован алгоритм под [лицензией Apache 2.0](../api/app/services/consumers/archive/lexical/LICENSE). [Сведения об авторстве](../api/app/services/consumers/archive/lexical/NOTICE).
-- **Сообщения.** [Поиск](../api/app/services/consumers/search.py) обходит разрешённые области. `query` передаётся провайдеру. Для `keywords` хаб сопоставляет слова и фразы с доступными полями после проверки прав. Сообщения из нескольких разрешённых меток Gmail получают одну ссылку. Глобальной сортировки по времени между папками нет.
-- **Продолжение.** Курсор защищает позицию, запрос, набор областей и версию прав. В пределах страницы провайдера запоминается также граница. При её смещении нужен новый обход. Для длинного поиска хаб может вернуть продолжение на границе страниц провайдера. Лимит времени обхода не гарантирует время ответа самого провайдера.
+- The [directory search](../api/app/services/consumers/lexical.py) builds a request-local, in-memory SQLite FTS5 index of permitted labels. NFKC normalization and case folding preserve display text. Exact labels and whole words rank ahead of substrings and BM25. See the [Apache 2.0 license](../api/app/services/consumers/archive/lexical/LICENSE) and [attribution](../api/app/services/consumers/archive/lexical/NOTICE).
+- [Message search](../api/app/services/consumers/search.py) visits allowed locations. Providers handle `query`. Local `keywords` match words and phrases against fields the caller may access. Multiple permitted Gmail labels reuse one message reference. Results have no global time ordering across folders.
+- A protected cursor covers position, filters, locations and permission revision. A moved provider page boundary requires a restart. Scans can pause between provider pages. A scan budget cannot bound a provider’s own response time.
 
-### Путь файла
+### File delivery
 
 ```mermaid
 sequenceDiagram
-    participant H as Хост агента
+    participant H as Agent host
     participant A as API
     participant P as ConsumerSource
-    participant C as Коннектор
-    H->>A: messages_get с полем attachments
-    A->>P: Проверить сообщение
-    P->>C: Прочитать сообщение
-    C-->>P: Сообщение и вложения
-    P-->>A: Разрешённые поля
-    A-->>H: Метаданные и download_path
-    H->>A: GET download_path с сервисным токеном
-    A->>P: Повторно проверить сообщение и часть
+    participant C as Connector
+    H->>A: messages_get with attachments
+    A->>P: Check message
+    P->>C: Read message
+    C-->>P: Message and files
+    P-->>A: Permitted fields
+    A-->>H: Metadata and download_path
+    H->>A: GET download_path with service token
+    A->>P: Recheck message and part
     P->>C: attachment_chunks
-    C-->>P: Блоки файла
-    P-->>A: Разрешённый поток
-    A->>A: Временный файл и SHA-256
-    A->>P: Сверить версию прав
-    A-->>H: Поток байтов, Content-Length и Content-Digest
-    H->>H: Сверить длину и хеш, опубликовать файл
+    C-->>P: File chunks
+    P-->>A: Authorized stream
+    A->>A: Temporary file and SHA-256
+    A->>P: Check permission revision
+    A-->>H: Bytes, Content-Length and Content-Digest
+    H->>H: Check size and digest, publish file
 ```
 
-Почта декодирует MIME в памяти. При чтении тела и вложений действует лимит в 40 МиБ на исходное письмо. Для Gmail применяется оценка размера провайдера. Telegram получает файл через `downloadFile` и читает кэш TDLib через `readFilePart` блоками до 1 МиБ. Внутренний обмен с наблюдателем идёт через `TelegramCall`. Процесс API не получает прямого доступа к каталогу сеанса.
+Mail decodes MIME in memory. The source message must fit the 40 MiB limit for body and attachment reads. Gmail uses the provider’s size estimate. Telegram requests `downloadFile` and reads the TDLib cache via `readFilePart` in blocks up to 1 MiB. `TelegramCall` keeps the API separate from the session directory. [Client download steps](agent-interface.md#download-an-attachment)
 
-[HTTP-обработчик](../api/app/apis/agents.py) начинает выдачу после подготовки всего файла и проверки прав. Временный файл живёт до завершения ответа. [Локальный клиент](../deploy/download_attachment.py) проверяет полученные байты по заголовкам и создаёт новое имя без перезаписи. SHA-256 проверяет передачу от хаба до клиента. Происхождение и безопасность содержимого требуют отдельной оценки. [Альтернатива для MCP без сервисного токена](agent-interface.md#как-скачать-вложение).
+## Commands
 
-## Команды
-
-[Обработчик](../api/app/services/consumers/actions.py) проверяет цель, аргументы и права, вычисляет отпечаток и сохраняет команду. Для одинаковых потребителя, подключения и `request_key` те же параметры возвращают существующую квитанцию после проверки прав. Конфликт параметров отвергается.
+[Command dispatch](../api/app/services/consumers/actions.py) validates references, checks permissions and saves encrypted arguments. For one consumer, connection and `request_key`, matching arguments return the existing receipt after authorization. Different arguments conflict.
 
 ```mermaid
 stateDiagram-v2
     [*] --> pending
     pending --> queued
-    queued --> pending: ожидание более двух минут
+    queued --> pending: waiting more than two minutes
     queued --> executing
     queued --> denied
     pending --> expired
@@ -140,25 +136,25 @@ stateDiagram-v2
     executing --> outcome_unknown
 ```
 
-Воркер повторно разрешает цель и фиксирует `executing` до обращения к провайдеру. При потере подтверждения результат может остаться неизвестным. Зависшая на этом этапе команда после десяти минут переходит в `outcome_unknown`. Автоматическая повторная отправка может создать дубликат. [Действия клиента по состояниям](agent-interface.md#команды-и-повторы).
+The worker resolves the target again and commits `executing` before contacting the provider. A command stalled in that state for ten minutes becomes `outcome_unknown`. Repeating it could duplicate a write. [Client recovery](agent-interface.md#commands-and-retries)
 
-Перед первой записью `ConsumerSource` проверяет все ссылки пакета. Для IMAP изменения группируются по папкам, для статусов Gmail — по ящику. Перед каждой группой обработчик сверяет активность подключения, ревизию прав и состояние команды. Внешние изменения разных групп не образуют транзакцию. Результаты по ссылкам различают подтверждение, явный отказ и потерю подтверждения.
+Check every batch reference before the first write. Group IMAP changes by folder and Gmail status changes by account. Before each group, check the connection, revision and command state. Groups are independent external writes. Record confirmed, rejected and unconfirmed outcomes per reference.
 
-Для команд над конкретной папкой или чатом воркер берёт транзакционную рекомендательную блокировку PostgreSQL по идентификатору `LocationRef`. Сама строка остаётся доступной для обновления каталога и сохранения политики. Другой воркер Data Hub дожидается завершения записи и повторно проверяет версию черновика. Внешние клиенты этой блокировке не подчиняются. Если провайдер изменил черновик между проверкой и записью, действуют гарантии его протокола.
+For a folder or chat, workers serialize writes with a PostgreSQL transaction advisory lock keyed by `LocationRef`. Catalog updates and policy changes can still use the row. A waiting worker rechecks draft versions. Other clients do not take this lock, so a concurrent external edit is subject to provider guarantees.
 
-Аргументы удаляются при завершении. При наличии результата `Command.result` хранит зашифрованную квитанцию с ревизией. При изменившейся ревизии клиент получает только идентификатор и статус. Ссылки на созданные сообщения разрешаются заново при последующем чтении.
+Terminal commands discard pending arguments. `Command.result` holds an encrypted revision-bound receipt. If permissions have changed, return only the ID and status. Resolve created message references again on subsequent reads.
 
-## Наблюдение и доставка
+## Monitoring and delivery
 
-Наблюдение владельца и подписка потребителя могут использовать одну позицию источника. При включении каждого получателя фиксируется его собственная начальная граница. [Сервис наблюдения](../api/app/services/observation.py) сохраняет события в пределах активных областей. Повторное изменение с тем же ключом не создаёт второе событие.
+The owner and subscribers can share a provider position with individual start boundaries. [Observation](../api/app/services/observation.py) records changes within active scopes and deduplicates event keys.
 
-| Источник | Откуда приходят изменения |
+| Provider | Change detection |
 | --- | --- |
-| Mail.ru и Яндекс Почта | Ожидание IMAP IDLE и периодическая сверка UID. При выборе папки проверяется UIDVALIDITY. |
-| Gmail | История ящика. Опциональный Pub/Sub передаёт сигнал о необходимости сверки через `/hooks/gmail`. |
-| WhatsApp | Связанное устройство принимает историю и текущие сообщения. Планировщик запускает сбор по позициям наблюдаемых чатов. Импорт старой переписки не создаёт уведомлений. |
-| Telegram | `observer` держит клиент TDLib и принимает обновления. Регулярная сверка использует историю чата. |
+| Mail.ru and Yandex Mail | IMAP IDLE plus periodic UID reconciliation. Check UIDVALIDITY on selection. |
+| Gmail | Mailbox history. Optional Pub/Sub signals request reconciliation via `/hooks/gmail`. |
+| WhatsApp | The device receives history and current messages. Scheduled collection follows monitored chats. Old history imports do not trigger notifications. |
+| Telegram | The observer receives TDLib updates and periodically reconciles chat history. |
 
-При потере истории коннектор может сообщить `UpdateGap`. Хаб отмечает `sync_gap` и сохраняет позицию восстановления. Если важна полнота, повторно запросите период у источника.
+After an `UpdateGap`, DataHub records `sync_gap` and a recovery position. Search the affected time range when completeness matters.
 
-Для подписчика создаётся `Delivery`. [Воркер доставки](../api/app/services/events.py) сверяет подписку, её срок, границу и разрешение `message.received` для конкретного сообщения. В вебхуке приходят идентификатор события и ссылка. Чтение сообщения по ней требует отдельных прав. [Формат вебхука и продление](agent-interface.md#события-и-вебхуки).
+For each `Delivery`, the [delivery worker](../api/app/services/events.py) verifies subscription, expiry, boundary and `message.received` for that message. Webhooks contain an event ID and reference. Reading needs independent permission. [Format and renewal](agent-interface.md#events-and-webhooks)

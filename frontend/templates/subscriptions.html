@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 {% from "_components.html" import account, choose_agent, setup_missing, revoke, timestamp with context %}
-{% block title %}Подписки · Data Hub{% endblock %}
+{% block title %}Subscriptions · DataHub{% endblock %}
 {% block content %}
 <header class="page-heading">
     <div>
-        <h1>Подписки</h1>
-        <p>Отправляйте уведомления о новых сообщениях на сервер агента.</p>
+        <h1>Subscriptions</h1>
+        <p>Send new message notifications to the agent’s server.</p>
     </div>
     {% if selected %}{{ choose_agent() }}{% endif %}
 </header>
@@ -14,38 +14,38 @@
 <div class="workspace">
     <div class="stack">
         <section class="panel list">
-            <header class="list-heading"><h2>Подписки агента «{{ selected.name }}»</h2></header>
+            <header class="list-heading"><h2>Subscriptions for “{{ selected.name }}”</h2></header>
             {% for sub, label in subscriptions %}
                 <article class="item row">
                     <div>
                         <h3>{{ sub.channel.name }} · {{ label or sub.location }}</h3>
-                        <p class="muted">Действует до {{ timestamp(sub.expires) }}</p>
+                        <p class="muted">Expires {{ timestamp(sub.expires) }}</p>
                     </div>
-                    {{ revoke('subscription', sub.id, 'Отменить подписку',
-                        'Остановить доставку уведомлений для «' ~ sub.channel.name ~ ' · ' ~ (label or sub.location) ~ '»?', selected.id) }}
+                    {{ revoke('subscription', sub.id, 'Cancel subscription',
+                        'Stop delivering notifications for “' ~ sub.channel.name ~ ' · ' ~ (label or sub.location) ~ '”?', selected.id) }}
                 </article>
             {% else %}
                 <div class="empty">
                     {{ icon('bell', 32) }}
-                    <h3>Нет активных подписок</h3>
-                    <p>Разрешите уведомления в настройках доступа, затем выберите аккаунт и укажите адрес получателя.</p>
+                    <h3>No active subscriptions</h3>
+                    <p>Allow notifications under Access, then select an account and enter a delivery URL.</p>
                 </div>
             {% endfor %}
         </section>
-        <a href="/activity/?view=deliveries">{{ icon('history') }} Журнал доставки</a>
+        <a href="/activity/?view=deliveries">{{ icon('history') }} Delivery log</a>
     </div>
     <aside class="panel list">
-        <header class="list-heading"><h2>Новая подписка</h2></header>
+        <header class="list-heading"><h2>New subscription</h2></header>
         {% for channel in channels %}
             {% set base = '/integrations/' ~ selected.id ~ '/channels/' ~ channel.id ~ '/' %}
             <div class="item subscription-choice">
                 {{ account(channel) }}
                 {% if channel.status not in ('ready', 'sync_gap') %}
-                    <a href="/connect/channel/{{ channel.id }}/">Продолжить вход</a>
+                    <a href="/connect/channel/{{ channel.id }}/">Continue sign-in</a>
                 {% elif event in rights.get(channel.id, {}) %}
-                    <a href="{{ base }}subscribe/">Создать подписку {{ icon('arrow-right', 16) }}</a>
+                    <a href="{{ base }}subscribe/">Create subscription {{ icon('arrow-right', 16) }}</a>
                 {% else %}
-                    <a href="{{ base }}">Настроить права {{ icon('arrow-right', 16) }}</a>
+                    <a href="{{ base }}">Set up permissions {{ icon('arrow-right', 16) }}</a>
                 {% endif %}
             </div>
         {% endfor %}

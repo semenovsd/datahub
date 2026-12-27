@@ -30,7 +30,7 @@ class Budget(Input):
         default=4096,
         ge=1024,
         le=32768,
-        description="Без end уменьшите лимит.",
+        description="Reduce the limit when omitting end.",
     )
 
 
@@ -66,22 +66,22 @@ class Recent(Search, Listing):
     keywords: str = Field(
         default="",
         max_length=200,
-        description="Все слова в отправителе, теме или доступном тексте сообщения. В кавычках — фраза.",
+        description="Match all words in the sender, subject or accessible message text. Quote a phrase for an exact match.",
     )
     latest: int = Field(
-        default=0, ge=0, le=100, description="Только последние N в одной location."
+        default=0, ge=0, le=100, description="Only the latest N messages in one location."
     )
     preview_chars: int = Field(
         default=240,
         ge=0,
         le=2000,
-        description="0 — без текста.",
+        description="Use 0 to omit text.",
     )
 
     @model_validator(mode="after")
     def one_history(self) -> "Recent":
         if self.latest and not self.location:
-            raise ValueError("latest требует одну location.")
+            raise ValueError("latest requires a single location.")
         return self
 
     @cached_property
@@ -184,11 +184,11 @@ def resume(token: str, key: str) -> Fields:
         state = unseal(token, ttl=1800)
     except (InvalidToken, ValueError) as exc:
         raise HubError(
-            "Курсор неверен или истёк. Начните с первой страницы.", 409
+            "Invalid or expired cursor. Restart from the first page.", 409
         ) from exc
     if state.get("key") != key:
         raise HubError(
-            "Запрос, права или набор результатов изменились. Начните с первой страницы.",
+            "The query, permissions or results have changed. Restart from the first page.",
             409,
         )
     return state
@@ -208,7 +208,7 @@ def list_page(
             return result
         end -= 1
     raise HubError(
-        "Одна запись превышает max_bytes. Увеличьте лимит или уточните запрос.", 413
+        "One item exceeds max_bytes. Increase the limit or narrow the request.", 413
     )
 
 
@@ -221,7 +221,7 @@ def content_page(request: ReadContent, response: Fields) -> Fields:
     field = "base64" if request.attachment_part else single
     content = response.pop(field, "")
     if not isinstance(content, (str, list)):
-        raise HubError("Источник вернул неверный тип поля сообщения.", 502)
+        raise HubError("The source returned a message field of the wrong type.", 502)
     # The connector already applied offsets to bodies and downloaded binary data.
     if field not in ("body", "base64"):
         content = content[request.offset :]
@@ -254,7 +254,7 @@ def content_page(request: ReadContent, response: Fields) -> Fields:
             high = mid - 1
     if not low:
         raise HubError(
-            "Метаданные превышают max_bytes. Запросите fields отдельно или увеличьте лимит.",
+            "Metadata exceeds max_bytes. Request fields separately or increase the limit.",
             413,
         )
     header["next_offset"] = request.offset + low * step

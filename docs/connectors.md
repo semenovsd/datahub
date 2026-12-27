@@ -1,174 +1,134 @@
-# Контракты коннекторов Data Hub
+# Connectors and access policies
 
-[Начало](../README.md) · [Настройка источников](#настройка-источников) · [Права](#политика-доступа-потребителя-к-источнику) · [Инструменты агента](agent-interface.md)
+[Home](../README.md) · [Connect accounts](#connect-accounts) · [Access policies](#access-policies) · [Agent API](agent-interface.md)
 
-Класс провайдера описывает тип подключения. Экземпляр привязан к конкретному `Source`. У двух ящиков Mail.ru разные реквизиты, правила и позиции наблюдения. Идентификатор класса хранится в `Source.provider` и определяет путь возврата OAuth.
+Each provider class describes a type of connection. An instance belongs to one `Source`. Two mailboxes at the same provider have separate credentials, rules and monitoring cursors. The class ID is stored in `Source.provider` and determines the OAuth callback path.
 
-## Возможности подключений
+## Capabilities
 
-| Источник | Вход | Чтение и действия | Условия |
-| --- | --- | --- | --- |
-| [Mail.ru](../api/app/interfaces/sources/mail.py) · `mailru` | `oauth` или `app_password` | IMAP для папок, поиска, писем и вложений. SMTP для новых писем и ответов. | Корзина доступна при поддержке MOVE и наличии специальной папки. |
-| [Яндекс Почта](../api/app/interfaces/sources/mail.py) · `yandex` | `oauth` или `app_password` | IMAP и SMTP. Те же условия переноса в корзину. | Если в выданном наборе OAuth отсутствует `mail:smtp`, отправка и ответ скрыты. |
-| [Gmail](../api/app/interfaces/sources/gmail.py) · `gmail` | `oauth` | Gmail API для меток, поиска, чтения, вложений, отправки, ответов и корзины. | Проверяются все метки письма. Наблюдение поддерживает историю и дополнительный сигнал Pub/Sub. |
-| [Telegram](../api/app/interfaces/sources/telegram.py) · `telegram` | `phone` | Личный аккаунт TDLib, личные чаты, группы и каналы. Текст, медиа, ответы, пересылка и реакции. | Доступные чаты зависят от настроек установки, правил потребителя и возможностей аккаунта. |
-| [WhatsApp](../api/app/interfaces/sources/whatsapp.py) · `whatsapp` | `qr` | Личные чаты, группы и чат с собой. Чтение, документы, ответы, пересылка, реакции и статусы. | Только доступная связанному устройству история. |
-
-Все пять коннекторов поддерживают событие `message.received`. Набор операций типа подключения возвращает `GET /account/connectors/`. Список для конкретного аккаунта учитывает возможности провайдера, а `hub_discover` дополнительно учитывает политику потребителя.
-
-## Настройка источников
-
-Кабинет показывает способы входа из каталога коннекторов. Для Gmail доступен OAuth, для Mail.ru и Яндекс Почты — OAuth или адрес ящика с паролем приложения, для Telegram — номер телефона и последующие шаги подтверждения. При входе по OAuth адрес ящика сообщает провайдер. При входе по паролю приложения Data Hub проверяет его в IMAP-сессии. Учётные данные источников хранятся зашифрованными.
-
-Пароль приложения создаётся отдельно в настройках почтового аккаунта. [Помощь Mail.ru](https://help.mail.ru/mail/faq/password/external/) · [Настройка Яндекс Почты](https://www.yandex.ru/support/yandex-360/customers/mail/ru/mail-clients/others)
-
-Для входа через OAuth администратор один раз регистрирует приложение у соответствующего почтового провайдера. Укажите ключи в локальном `.env` и выполните `docker compose up -d`.
-
-| Канал | Что подготовить |
-| --- | --- |
-| Mail.ru | В [кабинете приложений Mail](https://o2.mail.ru/app/) зарегистрируйте Data Hub для работы с почтой. Укажите точный адрес возврата `http://localhost:8780/connect/mailru/callback` для этой локальной установки или `PUBLIC_URL/connect/mailru/callback` для своего домена. Скопируйте ID и секрет приложения в `MAILRU_CLIENT_ID` и `MAILRU_CLIENT_SECRET`. Приложение запрашивает `openid email mail.imap offline_access`. После согласия Data Hub проверяет подтверждённый адрес и открывает IMAP-сессию с выданным токеном. [OAuth Mail](https://oauth.mail.ru/docs) |
-| Яндекс Почта | Включите IMAP с OAuth-токенами в настройках почты. Укажите `YANDEX_CLIENT_ID` и `YANDEX_CLIENT_SECRET`. Зарегистрируйте точный callback `PUBLIC_URL/connect/yandex/callback` и разрешения `login:email mail:imap_full mail:smtp`. [Настройки Яндекс Почты](https://www.yandex.ru/support/yandex-360/customers/mail/ru/mail-clients/others) |
-| Gmail | Для нескольких личных ящиков включите Gmail API в Google Cloud, выберите аудиторию **External** и создайте один OAuth-клиент типа **Web application**. Для локальной установки зарегистрируйте точный адрес возврата `http://localhost:8780/connect/gmail/callback`. Укажите `GMAIL_CLIENT_ID` и `GMAIL_CLIENT_SECRET` в `.env`. Для каждого ящика выберите **Gmail** в кабинете, укажите аккаунт Google и разрешите доступ [`gmail.modify`](https://developers.google.com/workspace/gmail/api/auth/scopes). |
-| WhatsApp | Выберите «Подключить WhatsApp» и подтвердите привязку с телефона. Дополнительные переменные окружения не нужны. |
-| Telegram | Нажмите «Подключить Telegram» в кабинете и введите номер с кодом страны. Если в Data Hub ещё не настроено общее Telegram-приложение, форма также попросит API ID и API Hash и даст ссылку для их получения. Введите код Telegram и, если потребуется, пароль двухэтапной аутентификации. У каждого подключённого аккаунта свой зашифрованный сеанс TDLib. |
-
-В режиме **Testing** добавьте каждый адрес в список тестовых пользователей. [Доступ к Gmail истекает через семь дней](https://support.google.com/cloud/answer/15549945). Для перехода в **In production** заполните [раздел Branding](https://support.google.com/cloud/answer/15549049) в Google Auth Platform. Укажите ссылки на главную страницу приложения, политику конфиденциальности и условия использования.
-
-Локальный Gmail получает изменения через историю ящика. Для ускорения в облаке можно включить Pub/Sub. Предоставьте Gmail право публикации в свой topic, настройте push-подписку с проверяемым Google OIDC-токеном на `PUBLIC_URL/hooks/gmail` и такой же audience. В окружении задаются полные имена `GMAIL_PUBSUB_TOPIC`, `GMAIL_PUBSUB_SUBSCRIPTION` и адрес сервисного аккаунта `GMAIL_PUSH_ACCOUNT`. Воркер продлевает `watch` и дополнительно сверяет историю. [Уведомления Gmail](https://developers.google.com/workspace/gmail/api/guides/push)
-
-### Доступ к чатам Telegram
-
-После входа откройте **Источники → Чаты** у аккаунта Telegram. Для допуска агента есть два параметра установки в `.env`. В каждом перечисляйте пары через запятую без пробелов.
-
-- `TELEGRAM_APPROVED_CHATS` содержит пары `ID_аккаунта/ID_чата` Telegram для отдельных чатов.
-- `TELEGRAM_ALL_CHATS` содержит пары `UUID_источника/UUID_потребителя` Data Hub для всех текущих и будущих чатов конкретного подключения. В кабинете это идентификаторы подключения и клиента. Порядок важен.
-
-Если оба списка пусты, чаты закрыты для интеграций. Владелец отдельно задаёт разрешённые действия и ограничения в политике потребителя. Удаление пары из второго списка оставляет в силе первый. После изменения `.env` примените конфигурацию через `docker compose up -d`. Используйте доступ только для сценариев, для которых получены применимые разрешения Telegram и согласия участников. [Условия Telegram](https://telegram.org/tos/content-licensing)
-
-Чтобы подключить все чаты конкретному агенту, возьмите `id` из `GET /account/connections/` и Client ID из раздела **Агенты**. После внесения пары в `TELEGRAM_ALL_CHATS` примените настройки. В разделе **Доступ** выберите агента, аккаунт, все доступные чаты и нужные действия. Допуск на уровне установки сам по себе не разрешает чтение или отправку.
-
-В каталоге MCP `kind="private"` обозначает личную переписку с другим человеком. У собственного чата аккаунта `kind="saved"` и подпись с названиями «Избранное» и «Saved Messages». В поле `chat_ref` передавайте `ref` из каталога. Для [отправки в Telegram](agent-interface.md#как-написать-в-telegram) можно также задать числовой `chat_id` или `username` пользователя либо бота. Для каждого способа действуют те же ограничения установки и политики потребителя.
-
-## Подключение через API владельца
-
-Маршруты `/account/` используют сессию владельца Data Hub. Для POST, PUT и DELETE клиент передаёт cookie сессии и заголовок `X-CSRFToken` со значением `csrftoken`. В запросах с телом используйте JSON. Укажите Origin установки. Внешние интеграции получают доступ через MCP и `/v1/`.
-
-| Запрос | Контракт |
-| --- | --- |
-| `GET /account/connectors/` | Возвращает `connectors`. У каждого есть `id`, `label`, `family`, способы входа с полями и признаком доступности в этой установке, описания действий со схемами входа и выхода, список типов событий. |
-| `POST /account/connectors/{id}/connect/` | Клиент передаёт `method` и поля выбранного способа входа. Ответ содержит либо `status=redirect` и URL, либо `connection_id`, состояние и URL продолжения. OAuth проходит в той же браузерной сессии. Зарегистрированный callback завершает подключение и возвращает результат. |
-| `GET /account/connections/{uuid}/` | Возвращает состояние конкретного подключения, доступные действия и текущий запрос подтверждения. Если коннектор вернул `prompt`, клиент показывает его и отправляет `{"answer": "..."}` через POST на тот же URL. Пустой запрос подтверждения при незавершённом входе означает, что нужно дождаться состояния провайдера. |
-| `GET /account/connections/{uuid}/locations/` | Возвращает объекты канала, их устойчивые ключи, подписи, доступность наблюдения и состояние сбора по поручению владельца. |
-| `POST /account/connections/{uuid}/locations/` | Принимает `{"location": "<ключ из списка>", "enabled": true}` либо `false`. Повтор той же настройки сохраняет начальную позицию действующего наблюдения. |
-| `POST /account/connections/{uuid}/disconnect/` | Закрывает локальный доступ, прекращает наблюдение и отзывает полномочия у провайдера, когда тот поддерживает отзыв. В `instruction` может вернуться действие, которое владельцу нужно завершить у провайдера. |
-
-Например, кабинет может начать вход в Mail.ru вызовом `POST /account/connectors/mailru/connect/` с телом `{"method":"oauth"}`. При выборе `app_password` тот же маршрут принимает поля `address` и `password`. Коннектор открывает IMAP-сессию перед сохранением ящика. Для Telegram `method=phone` запускает сеанс TDLib. Код и пароль двухэтапной аутентификации вводятся на следующих шагах.
-
-Владелец получает свои подключения через `GET /account/connections/`, а потребителей через `GET /account/consumers/`. Запрос `POST /account/consumers/` принимает `name` и необязательный `redirect_uri`. В ответе `201` приходят `id`, `name`, `redirect_uri`, `revision` и одноразово показываемый `service_token`. Запрос `DELETE /account/consumers/{id}/` отзывает учётные данные и подписки потребителя.
-
-### Подключение WhatsApp
-
-В «Источниках» выберите WhatsApp, прочитайте предупреждение и нажмите «Показать QR-код». В приложении на телефоне откройте «Связанные устройства», выберите привязку и отсканируйте код. Клиент [whatsmeow](https://github.com/tulir/whatsmeow) неофициальный. Возможны ограничения или блокировка аккаунта.
-
-Через API владельца вызовите `POST /account/connectors/whatsapp/connect/` с `{"method":"qr"}`. Пока состояние `waiting`, опрашивайте `continue_url` раз в две секунды. Поле `qr_png` содержит временное изображение PNG в Base64. Код даёт доступ к аккаунту. Не записывайте его в журнал и не передавайте агентам. При `expired` или `logged_out` отключите старый источник и создайте новый.
-
-После `ready` список чатов постепенно пополняется. История может быть неполной. Личный чат доступен после сопоставления идентификатора контакта с номером. Data Hub пропускает одноразовые и исчезающие сообщения, неподдержанные типы и чаты с известным признаком блокировки, запрета распространения или таймером удаления. Вложения скачиваются по запросу, пока доступны у провайдера. Для каждого агента отдельно выберите разрешённые чаты и [операции](agent-interface.md#управление-мессенджерами).
-
-### Подключение личного аккаунта Telegram
-
-Владелец нажимает «Подключить Telegram» в кабинете и вводит номер с кодом страны. Если у установки нет настроенного Telegram-приложения, эта же форма запрашивает API ID и API Hash. Их выдаёт Telegram в разделе [API development tools](https://my.telegram.org/apps). Если администратор уже задал `TELEGRAM_API_ID` и `TELEGRAM_API_HASH`, форма запрашивает только номер.
-
-Клиент API получает список полей из `GET /account/connectors/` для метода `phone`. Он отправляет `method` и указанные поля строками на `POST /account/connectors/telegram/connect/`. При вводе собственных реквизитов тело имеет вид `{"method":"phone","phone":"+<номер с кодом страны>","api_id":"<числовой ID>","api_hash":"<хеш приложения>"}`. Для общего приложения достаточно `method` и `phone`. Выбранная пара реквизитов сохраняется в зашифрованном виде у нового источника и используется при восстановлении его сеанса.
-
-Ответ содержит `connection_id` и `continue_url`. Выполняйте GET по `continue_url`. При непустом `prompt` покажите владельцу вопрос и отправьте на тот же URL `{"status":"<полученный статус>","answer":"<ответ владельца>"}`. Ответ 409 означает, что нужно получить актуальный шаг. При непустом `error` покажите причину остановки. В промежуточном состоянии кабинет сам обновляет страницу. При `status=ready` поле `account` содержит подтверждённый Telegram ID в виде строки и имя. Последующие операции используют прежний `connection_id`.
-
-Список чатов включает основной список и архив. Наблюдатель передаёт новые входящие сообщения в общий обработчик и при штатном перезапуске закрывает базу TDLib, сохраняя сеанс в томе `tdlib`. После запуска он подтверждает идентичность аккаунта через `getMe`.
-
-После подтверждения личности владельца наблюдатель запрашивает основной список и архив у TDLib. При первом поиске используется уже запущенный клиент Telegram. Каждый запрос по-прежнему проверяет текущие права потребителя и разрешённые чаты. На диске не появляется отдельная копия каталога.
-
-Отозвать отправку можно в кабинете без перезапуска. Разрешение на события само по себе не создаёт подписку и не отправляет сообщения на внешний адрес.
-
-### Кто написал в личку
-
-Для списка собеседников вызовите `hub_discover` с `action_id="telegram.private_senders"`. Передайте `target_ref` подключения в `actions_read` вместе с этим `action_id`, `schema_version=1` и объектом `arguments`. Поля `since` и `before` принимают дату и время с часовым поясом. Начало периода включено, конец исключён.
-
-Массив `senders` содержит имя `name` и время последнего разрешённого входящего `last_received_at` в часовом поясе `since`. Самые свежие сообщения идут первыми. Два человека с одинаковым именем получают отдельные записи. Учитываются обычные личные диалоги с людьми, включая архив. Боты, уведомления Telegram, звонки, служебные события и «Избранное» исключены.
-
-Действие использует право `messages_search` с ограничениями по чатам, отправителям и тексту. Тексты сообщений и вложения в ответ не входят.
-
-## Вложения
-
-`MessageConnector.attachment_chunks` выдаёт байты выбранной части с заданного смещения. `limit=None` означает чтение до конца файла. Коннектор получает часть только после проверки доступа к сообщению. У почты сохраняется ограничение в 40 МиБ на исходное письмо с кодировкой MIME.
-
-При прямом HTTP-скачивании из Telegram хаб запрашивает `downloadFile` один раз и читает данные по идентификатору файла через [readFilePart](https://core.telegram.org/tdlib/docs/classtd_1_1td__api_1_1read_file_part.html). Для голосовых поле TDLib называется [voice](https://core.telegram.org/tdlib/docs/classtd_1_1td__api_1_1voice_note.html), для кружочков — [video](https://core.telegram.org/tdlib/docs/classtd_1_1td__api_1_1video_note.html).
-
-Перед выдачей HTTP-ответа API собирает файл во временном хранилище, вычисляет SHA-256 и сверяет актуальность прав. На диске API должно хватать места для одновременно загружаемых файлов. Временный файл закрывается по завершении запроса или при разрыве соединения. [Получение файла на стороне агента](agent-interface.md#как-скачать-вложение)
-
-## Поиск по словам в MCP
-
-Хаб отбирает чаты и папки по текущим разрешениям потребителя. Для каждого подключения с поиском по названию он строит временный индекс SQLite FTS5 в памяти. Индекс закрывается при завершении поиска. Сравнение использует Unicode NFKC и регистронезависимое сопоставление. Внутри подключения сначала идут точные названия, затем совпадения по полным словам и подсказки по частям названий. При равных условиях учитываются вхождение фразы и BM25. Порядок при равном весе фиксирован для продолжения по курсору.
-
-В `chat_recent` важны только полные слова из названия личного чата. Хаб проверяет уникальность среди разрешённых личных чатов подходящих подключений Telegram и WhatsApp до чтения истории. Если совпадений несколько, их рейтинг не влияет на выбор. Поиск по ссылке проходит обычную проверку `messages_search`. Для показа текста по-прежнему нужно разрешение `messages_get`.
-
-Тексты сообщений не попадают в индекс названий. Хаб проверяет `keywords` после отбора провайдером и проверки прав. У почты в этом режиме участвуют отправитель и тема. У мессенджеров участвуют отправитель и доступный для чтения текст. Фильтр сохраняет порядок выдачи и позицию продолжения в исходном потоке. Для поиска в теле письма используйте `query` провайдера. [Примеры для клиентов MCP](agent-interface.md#как-искать-по-словам)
-
-## Поиск сообщений по дате
-
-`messages_search` принимает календарные даты UTC или время ISO 8601 с часовым поясом. Начало `since` входит в период, конец `before` исключён. В каждом результате `received_at` содержит время в UTC в формате ISO 8601 или `null`, если источник не вернул время. При поиске по датам сообщения без времени исключаются.
-
-Для периода по местному времени укажите смещение, например `2026-12-14T00:00:00+03:00`. Передавайте те же фильтры с каждой следующей страницей `cursor`.
-
-IMAP-коннектор передаёт серверу границы периода с округлением до целых суток и запасом на часовой пояс. Data Hub проверяет точное время получения по `INTERNALDATE` и применяет политику доступа потребителя.
-
-В Mail.ru коннектор отправляет команды `STATUS` группами до 16 папок в одной сессии. Ответы сопоставляются по имени папки. При пропуске, повторе или ошибке сервера поиск завершается с ошибкой. До чтения проверяется `UIDVALIDITY`. Для этой операции используется внутренний интерфейс IMAPClient и imaplib. При обновлении зависимостей проверьте полный обход ящика с разными размерами страницы и сравните ссылки, порядок и число писем.
-
-## Запись сообщений и черновиков
-
-`WritableMailConnector` определяет общие действия, адресатов и MIME. `MailDrafts` выдаёт ссылки на версию содержимого и обрабатывает только системную папку черновиков. В Gmail используется API drafts и метка `DRAFT`. В IMAP нужна одна папка с атрибутом `\\Drafts`. Для записи требуется UIDPLUS. При правке сначала сохраняется новая версия через APPEND, затем удаляется конкретный старый UID. При отправке по SMTP подтверждение доставки сервером и очистка черновика учитываются отдельно. Ошибку очистки после отправки клиент увидит как `partial`.
-
-IMAP проверяет UIDVALIDITY, применяет флаги по UID, для перемещения использует MOVE. Роли системных папок определяет сервер. В Gmail изменение статуса меняет метки письма, перемещение требует исходную и целевую метки. `Action.batch` разрешает только команды над явным списком сообщений без чтения тела для самой операции. Текстовые исключения продолжают проверяться.
-
-Сессией TDLib владеет observer. Он сопоставляет подтверждения отправки с командами, сверяет версию текстового черновика чата перед изменением и очищает его после подтверждённой отправки. Чтение истории до сообщения требует доступа ко всему чату без фильтра по отправителю или тексту. Ручная метка непрочитанности хранится независимо.
-
-## Политика доступа потребителя к источнику
-
-**Источник** — подключённый ящик, аккаунт или устройство (`Source`). **Потребитель** — канал доступа с собственными учётными данными, которыми могут пользоваться несколько агентов (`Consumer`). Запись `SourcePolicy` уникальна по паре `consumer, source`. Подключение к провайдеру и его секрет принадлежат источнику. Если два агента используют один токен потребителя, они разделяют его права.
-
-| Потребитель | Личная почта | Рабочая почта |
+| Source | Sign-in | Behavior |
 | --- | --- | --- |
-| Помощник владельца | Все действия | Все действия |
-| Архивариус | Поиск и чтение | Поиск и чтение |
-| Офисный агент | Чтение входящих | Поиск, чтение и отправка выбранным адресатам |
+| [Mail.ru](../api/app/interfaces/sources/mail.py) · `mailru` | `oauth` or `app_password` | IMAP folders, search, messages and attachments. SMTP for sending and replies. Trash requires MOVE and a recognized Trash folder. |
+| [Yandex Mail](../api/app/interfaces/sources/mail.py) · `yandex` | `oauth` or `app_password` | IMAP and SMTP with the same Trash requirements. Without `mail:smtp` the OAuth connection hides sending and replies. |
+| [Gmail](../api/app/interfaces/sources/gmail.py) · `gmail` | `oauth` | Gmail API labels, search, reading, files, sending, replies and Trash. Checks all message labels. Mailbox history with optional Pub/Sub signals. |
+| [Telegram](../api/app/interfaces/sources/telegram.py) · `telegram` | `phone` | Personal TDLib session, private chats, groups, channels, media, replies, forwarding and reactions. Requires chat approval. |
+| [WhatsApp](../api/app/interfaces/sources/whatsapp.py) · `whatsapp` | `qr` | Linked device, synced chat history, attachments and messaging actions. Only the available portion of history is visible. |
 
-В этом примере хранятся два подключения и шесть политик. Отзыв одной пары закрывает её подписки. Отключение источника закрывает его для всех потребителей.
+The owner catalog at `GET /account/connectors/` lists methods, fields and capabilities. An agent uses `hub_discover` to see the subset it can use. `message.received` governs new-message notifications.
 
-### Как выбрать разрешения
+## Connect accounts
 
-| Сценарий | Что разрешить |
+In **Sources**, select a provider. For OAuth the provider supplies the mailbox address. With an app password, DataHub checks the credentials over IMAP. Source credentials are stored encrypted. Generate a dedicated app password in [Mail.ru](https://help.mail.ru/mail/faq/password/external/) or [Yandex Mail](https://www.yandex.ru/support/yandex-360/customers/mail/ru/mail-clients/others).
+
+An administrator registers a single OAuth application per provider and installation. In the paths below, replace `PUBLIC_URL` with the actual origin. Enter credentials in the local `.env` and apply them with `docker compose up -d --wait`.
+
+### Mail.ru
+
+Register the app for mail access in the [Mail app portal](https://o2.mail.ru/app/). Use `http://localhost:8780/connect/mailru/callback` locally or `PUBLIC_URL/connect/mailru/callback` on your domain. Set `MAILRU_CLIENT_ID` and `MAILRU_CLIENT_SECRET`. DataHub requests `openid email mail.imap offline_access`, verifies the returned email and opens IMAP with the issued token. [Mail OAuth](https://oauth.mail.ru/docs)
+
+### Yandex Mail
+
+Register `PUBLIC_URL/connect/yandex/callback` and request `login:email mail:imap_full mail:smtp`. Set `YANDEX_CLIENT_ID` and `YANDEX_CLIENT_SECRET`. Allow mail client access in the mailbox settings. [Yandex mail client settings](https://www.yandex.ru/support/yandex-360/customers/mail/ru/mail-clients/others)
+
+### Gmail
+
+Follow the [Google Cloud setup](installation.md#gmail). Enable Gmail API, choose **External** for personal accounts and create a **Web application**. Use `http://localhost:8780/connect/gmail/callback` locally. Set `GMAIL_CLIENT_ID` and `GMAIL_CLIENT_SECRET`. For each mailbox select Gmail, choose the Google account and review [gmail.modify](https://developers.google.com/workspace/gmail/api/auth/scopes). Add each address to the test users during **Testing**. [Access expires after seven days](https://support.google.com/cloud/answer/15549945) in that mode. Before production, review [Branding](https://support.google.com/cloud/answer/15549049), home page, privacy policy and terms.
+
+Local installations use Gmail history. To accelerate cloud delivery, grant Gmail publish permission on a Pub/Sub topic. Create an authenticated push subscription to `PUBLIC_URL/hooks/gmail` and use that URL as the OIDC audience. Set full resource names in `GMAIL_PUBSUB_TOPIC` and `GMAIL_PUBSUB_SUBSCRIPTION`, and the service account email in `GMAIL_PUSH_ACCOUNT`. The worker renews `watch` and also reconciles history. [Gmail push notifications](https://developers.google.com/workspace/gmail/api/guides/push)
+
+### Telegram chat access
+
+Connect your phone number, then open **Sources → Chats**. In `.env` specify comma-separated pairs without spaces. The two settings use different identifiers.
+
+| Setting | Value | Access boundary |
+| --- | --- | --- |
+| `TELEGRAM_APPROVED_CHATS` | `telegram_account_id/telegram_chat_id` | One Telegram chat on the given account |
+| `TELEGRAM_ALL_CHATS` | `source_uuid/consumer_uuid` | All current and future chats for one DataHub connection and agent |
+
+Obtain the source `id` from `GET /account/connections/` and the Client ID from **Agents**. Preserve the order. Empty lists block all agent chat access. Removing one broad entry preserves individually approved chats. Apply changes with `docker compose up -d`, then grant the selected operations under **Access**. Installation approval alone gives no read or send permissions. Obtain applicable participant consent and comply with [Telegram’s terms](https://telegram.org/tos/content-licensing).
+
+Direct conversations are `kind="private"`. The owner’s Saved Messages chat is `kind="saved"`. Use the catalog `ref` as `chat_ref`. [Telegram sends](agent-interface.md#send-a-telegram-message) also accept `chat_id` or `username` under the same restrictions.
+
+## Owner API
+
+Use the owner’s session cookie for `/account/`. Send the installation Origin, JSON bodies and `X-CSRFToken` with the `csrftoken` cookie value for POST, PUT and DELETE. Agents use MCP or `/v1/` instead.
+
+| Route | Contract |
 | --- | --- |
-| Найти заголовки писем, получить список написавших в личку | `messages_search` в нужных областях. Для `telegram.private_senders` действует это же право. |
-| Читать текст и получать файлы по известной ссылке | `messages_get`. Для самостоятельного поиска добавьте `messages_search`. |
-| Изменять прочитанность почты | `messages_get` и отдельно каждое из `mail.message.mark_read`, `mail.message.mark_unread`. |
-| Готовить черновики | Разрешите нужные действия `mail.draft.*` в папке черновиков или `telegram.draft.*` в чате по отдельности. При исключениях по тексту работа с черновиками закрыта. Для отправки черновика Telegram требуется также `chat_send`. |
-| Пересылать письма и работать с папками | Для пересылки нужны `messages_get` и `mail.message.forward` с адресатами. Для перемещения и копирования укажите разрешённую папку назначения. |
-| Отправлять новые сообщения | `chat_send` для целевого чата или `mail_send` с разрешёнными почтовыми адресатами. |
-| Ответить или переместить письмо в корзину | `messages_get` и соответствующее действие `messages_reply` или `messages_trash`. Для ответа по почте учитывается фактический адрес ответа. |
-| Переслать сообщение или поставить реакцию | `messages_get` и `<provider>.message.forward` с разрешённым назначением либо `<provider>.reaction.add` для `telegram` или `whatsapp`. Список `reactions` ограничивает набор эмодзи, если он заполнен. |
-| Получать события | `message.received` и действующая подписка. Для последующего чтения требуется `messages_get`. |
+| `GET /account/connectors/` | `connectors` with `id`, `label`, `family`, methods, fields and actions |
+| `POST /account/connectors/{id}/connect/` | Submit `method` and the advertised string fields. Follow the browser redirect for `status=redirect` or continue with `connection_id`. |
+| `GET /account/connections/` | List this owner’s connections. |
+| `GET /account/connections/{uuid}/` | Inspect sign-in status and any `prompt`. Submit an answer to the continuation URL when requested. |
+| `GET /account/connections/{uuid}/locations/` | List folders, labels or chats and monitoring status. |
+| `POST /account/connections/{uuid}/locations/` | Use `{"location":"<key>","enabled":true}` to monitor and `false` to stop. |
+| `POST /account/connections/{uuid}/disconnect/` | Revoke access. Follow any provider-specific `instruction`. |
+| `GET /account/consumers/` | List agents. |
+| `POST /account/consumers/` | Supply `name` and optional `redirect_uri`. HTTP 201 returns `id`, `name`, `redirect_uri`, `revision` and a one-time `service_token`. |
+| `DELETE /account/consumers/{id}/` | Revoke credentials and subscriptions for that consumer. |
 
-После сохранения политика заменяется целиком. Версия потребителя увеличивается, недопустимые подписки закрываются. При конфликте перечитайте версию и изменения других клиентов перед повторной записью.
+For example, POST `{"method":"oauth"}` to `/account/connectors/mailru/connect/`. For `app_password` also provide `address` and `password`.
 
-### Контракт
+### WhatsApp
 
-API владельца использует маршрут `/account/consumers/{consumer_id}/sources/{source_id}/policy/`. Все операции выполняются в сессии владельца, для изменения и предпросмотра требуется CSRF-токен. В кабинете тот же редактор открывается ссылкой «Политика доступа» рядом с именем источника.
+Choose **WhatsApp → Show QR code** and scan it under **Linked devices → Link a device** on your phone. The unofficial [whatsmeow](https://github.com/tulir/whatsmeow) client carries a risk of account restriction or suspension.
 
-| Метод | Результат |
+For API setup, POST `{"method":"qr"}` to `/account/connectors/whatsapp/connect/`. While `waiting`, poll `continue_url` every two seconds. `qr_png` contains a temporary Base64 PNG. Keep the code private and out of logs and agent inputs. For `expired` or `logged_out` disconnect the old source and create a new one.
+
+After `ready`, chats appear as synchronization progresses. Direct chats require mapping the contact ID to a phone number. DataHub skips disappearing and view-once messages, unsupported types and chats with known blocks, sharing restrictions or deletion timers. Files are fetched on demand while the provider retains them. WhatsApp downloads are limited to 40 MiB. Grant [chat actions](agent-interface.md#messaging) separately to each agent.
+
+### Telegram sign-in
+
+Select **Connect Telegram** and enter the number including the country code. If `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` are unset, the form links to the registration page and asks for the credentials. Each source stores its selected credentials encrypted.
+
+Read the `phone` method fields from the catalog. POST `{"method":"phone","phone":"+<international-number>","api_id":"<numeric-id>","api_hash":"<app-hash>"}` to `/account/connectors/telegram/connect/`. With a shared app, supply only `method` and `phone`.
+
+Keep `connection_id` and `continue_url`. Poll that URL and show any `prompt` to the owner. POST `{"status":"<current-status>","answer":"<owner-response>"}` for a code, email or two-step verification. Handle `error`, refresh on HTTP 409 and verify `account` and `connection_id` at `status=ready`. Keep secrets out of logs.
+
+The observer handles main and archived chats, routes incoming updates to the common handler, closes TDLib on normal shutdown and verifies the account via `getMe` after restart. Session files live in `tdlib`.
+
+### Private senders
+
+Discover `telegram.private_senders`, then call `actions_read` with that `action_id`, the connection as `target_ref`, `schema_version=1` and time-zone-aware `since` and `before` arguments. Include the start and exclude the end. `senders` contains `name` and `last_received_at` in the start time zone, newest first. People with identical names remain separate. Counts include archived private conversations with people and exclude bots, service events, Telegram notifications, calls and Saved Messages. Use `messages_search` for message details.
+
+## Attachments
+
+`MessageConnector.attachment_chunks` supports whole-file streams with `limit=None` and bounded chunks. The mail read limit is 40 MiB per source message. For Telegram direct downloads, request `downloadFile` once and read the file ID through [readFilePart](https://core.telegram.org/tdlib/docs/classtd_1_1td__api_1_1read_file_part.html). Voice notes use [voice](https://core.telegram.org/tdlib/docs/classtd_1_1td__api_1_1voice_note.html) and video notes use [video](https://core.telegram.org/tdlib/docs/classtd_1_1td__api_1_1video_note.html). The API prepares a temporary file, computes SHA-256 and rechecks permissions before sending headers. [Download protocol](agent-interface.md#download-an-attachment)
+
+## Search and dates
+
+The catalog uses normalized names for matching. A prefix can suggest chats, while `chat_recent` opens one unambiguous whole-word match. `messages_search` preserves the distinction between provider `query` and permission-filtered `keywords`. Text previews require read permission. Use `messages_get` for full content. [Word matching](agent-interface.md#search-by-words)
+
+Filter `received_at` using inclusive `since` and exclusive `before`. Supply a UTC calendar date or an ISO 8601 timestamp with a zone, such as `2026-12-14T00:00:00+03:00`. Preserve the bounds across cursor requests. Do not infer a receipt time for a null value.
+
+IMAP expands provider search bounds to whole days with a time-zone allowance. DataHub checks `INTERNALDATE` against the precise interval before returning permitted results. Mail.ru batches `STATUS` for up to 16 folders in one session, matching replies by folder name. Missing, repeated or erroneous replies fail the search. Verify `UIDVALIDITY` before reading. The implementation uses internal IMAPClient and imaplib interfaces. After upgrading, compare order, counts and references across full mailbox traversals with different page sizes.
+
+## Writes and drafts
+
+`WritableMailConnector` defines recipients, MIME and common actions. `MailDrafts` returns versioned references. Gmail uses its drafts API and the `DRAFT` label. IMAP needs one folder marked `\Drafts` and UIDPLUS for writes. To update a draft, the connector saves the new version with APPEND before deleting the old UID. If SMTP accepts a message but draft cleanup fails, the receipt reports `partial`. Check the receipt before retrying.
+
+IMAP verifies UIDVALIDITY and applies flags by UID. Moves require MOVE and a recognized destination. Gmail changes labels and needs an explicit source label when moving. Only `Action.batch` actions support multiple messages.
+
+The observer owns the Telegram session. It tracks confirmations, checks the selected draft version and distinguishes marking a chat from reading history. [Command lifecycle](architecture.md#commands)
+
+## Access policies
+
+A `Source` is one connected account or device. A `Consumer` is an agent identity with credentials. Each `SourcePolicy` is unique per consumer and source. Agents sharing a token share permissions. A new pair has no grants.
+
+| Intent | Permission |
 | --- | --- |
-| GET | Возвращает `revision`, сохранённую `policy`, список доступных действий, ключи и подписи областей, текстовую сводку. Для новой пары список разрешений пуст. |
-| POST | Принимает `revision` и `policy`, проверяет черновик и возвращает его сводку. |
-| PUT | Принимает тот же документ и атомарно заменяет политику. При изменении прав потребителя после открытой версии возвращает 409. |
+| Search headers or list private senders | `messages_search` in the relevant locations, including for `telegram.private_senders` |
+| Read text and attachments | `messages_get`. Grant search separately for discovery. |
+| Change read status | `messages_get` plus `mail.message.mark_read` or `mail.message.mark_unread`. Reading itself preserves the current status. |
+| Manage drafts | Grant the required `mail.draft.*` or `telegram.draft.*` operations individually. Text exclusions block draft operations. Sending a Telegram draft also needs `chat_send`. |
+| Forward mail | Grant the required read and `mail.message.forward` rights plus approved recipients. |
+| Send a new message | `chat_send` or `mail_send` with allowed destinations |
+| Reply or move to Trash | Grant `messages_get` with `messages_reply` or `messages_trash`. Check the effective reply address. |
+| Forward in a messenger or react | Grant the relevant `<provider>.message.forward` or `<provider>.reaction.add` action plus `messages_get`. Restrict destinations or the permitted `reactions` list. |
+| Receive events | `message.received`. Reading the referenced message requires `messages_get`. |
 
-Пример тела запроса для поиска, чтения и уведомлений во входящих. Вместо `<inbox>` и `<broker>` клиент подставляет ключи папок из GET.
+Use `/account/consumers/{consumer_id}/sources/{source_id}/policy/` in an owner session. GET returns `revision`, saved `policy`, available actions, location keys, labels and a summary. POST validates a candidate and previews the summary. PUT with the same shape replaces the policy atomically. On HTTP 409, reload the latest revision and review the changes.
+
+Replace the example locations with actual keys from the owner catalog.
 
 ```json
 {
@@ -181,34 +141,26 @@ API владельца использует маршрут `/account/consumers/{
     "exclusions": {
       "operations": ["mail_send", "messages_reply", "messages_trash"],
       "locations": ["<broker>"],
-      "keywords": ["code", "password", "пароль"]
+      "keywords": ["code", "password", "passphrase"]
     }
   }
 }
 ```
 
-Проверка требует одного разрешения, которое покрывает действие, область, отправителя и фактические аргументы целиком. `location: ""` явно охватывает все доступные области, включая появившиеся позже. Действия перечисляются по ID, поэтому добавление действия в коннектор требует отдельного разрешения. Для почты `recipients` ограничивает все адреса отправки, включая Cc, Bcc и адрес ответа. Поле `forward_to` ограничивает назначение при пересылке в мессенджере и при работе с папками или метками почты. Для неограниченного списка владелец явно включает `any_recipient` или `any_destination`. Для нового исходящего сообщения можно разрешить запись при закрытом чтении истории.
+One rule must cover the entire operation, including location, sender and actual arguments. `location: ""` includes all available locations, including future ones. New action IDs need explicit grants. `recipients` limits every address including Cc, Bcc and reply addresses. `forward_to` limits chat, folder and label destinations. Use `any_recipient` or `any_destination` only for explicitly unrestricted access. Owners can allow outgoing messages without exposing history.
 
-Запреты имеют приоритет во всех разрешениях пары. Запрещённая метка скрывает письмо Gmail даже при наличии разрешённой метки. Текстовые исключения ищут подстроку без учёта регистра в теме и текстовых версиях письма, в тексте или подписи сообщения мессенджера. Файлы внутри вложений не индексируются. Если коннектор не смог предоставить текст для проверки, сообщение исключается. Правило применяется до выдачи метаданных, тела, вложений, выполнения действий с сообщением и доставки уведомления. Фильтр поиска `sender` проверяет полное совпадение без учёта регистра, `subject` — подстроку.
+Exclusions override all grants for the pair. One blocked Gmail label hides a message even when another label is allowed. Case-insensitive substring checks cover subject, text versions of the email, chat text and captions. Attached files are not indexed. If required inspection text is unavailable, withhold the message.
 
-`ConsumerSource` создаёт экземпляр провайдера с обязательным именованным аргументом `policy`. Контракт `AccessPolicy` определяет разрешённые правила для операции и проверку фактической цели и аргументов. Для новой пары действует пустая политика. Только управление источником от имени владельца и внутренний сбор используют `policy=None`. Каждая доставка проходит отдельную проверку от имени потребителя. При добавлении провайдера сообщений возвращайте полный набор областей и тексты для проверки в `Message.inspection_text`. Значение `None` означает, что проверка текста невозможна.
+`ConsumerSource` passes an explicit `policy` to the provider. `AccessPolicy` selects eligible rules and verifies actual targets and arguments. Only owner management and internal collection use `policy=None`. Every delivery gets its own consumer check. Return all locations and `Message.inspection_text` for inspection. `None` means inspection is unavailable. Migration `0003_source_policy` preserves previous restrictions per pair. The earlier schema cannot represent blocked locations or text exclusions, so the migration has no reverse operation.
 
-Миграция `0003_source_policy` привязывает прежние правила к паре с сохранением её ограничений. Прежняя схема не представляет запрещённые области и текстовые исключения, поэтому обратная миграция не предусмотрена.
+## Add a provider
 
-## Добавление провайдера
+1. Reuse `Connector` and the applicable `MailConnector`, `WritableMailConnector` or `MessengerConnector` family. See [family contracts](../api/app/interfaces/sources/families.py), `ImapMailbox`, `MailRuConnector`, `YandexConnector`, `GmailConnector`, `TelegramConnector` and `WhatsAppConnector`. Implement `search`, `get` and `attachment_chunks` where applicable.
+2. Choose a unique `id` of up to 16 characters, label, methods, actions and events. `ConnectionMethod` declares form fields. Check configuration in `configured`. The shared `connect` validates method and fields, then calls `open_connection`. Return a confirmed or pending `Source` or an `AuthorizationRedirect`. Handle callbacks, challenges and revocation in the connector. Encrypt credentials.
+3. Declare each `Action` with its target, schema and `actions_read` or `actions_submit` handler. Define `location_arguments`, `command_scope` and `message_scope` so access checks cover actual arguments.
+4. Advertise events only for an implemented `Observable`. `MessageUpdates` expands change pages into callbacks. Other families implement `baseline(location)` and `collect_updates(location, cursor, receive)`. Return a cursor and a numeric starting boundary from `baseline`. Deliver each `ChannelUpdate` through `receive`, keeping its event key stable across retries. Return the next position from `collect_updates`. Use the same callback in `background_runtime` for push updates. If history is lost, report `UpdateGap` with a recovery position.
+5. Register the class in [registry.py](../api/app/interfaces/sources/registry.py). Limit `available_actions` to the actual capabilities of the connection. Check the owner and agent workflows through the complete installation.
 
-Начните с [общего интерфейса](../api/app/interfaces/sources/connector.py), [семейств](../api/app/interfaces/sources/families.py) и [реестра](../api/app/interfaces/sources/registry.py). Для источника сообщений реализуйте `search`, `get` и `attachment_chunks` либо используйте реализацию подходящего семейства. Реестр отклоняет абстрактные классы, повторяющиеся идентификаторы и действия без обработчика.
+## Updates and subscriptions
 
-1. Выберите семейство. `Connector` задаёт общий интерфейс, `MailConnector` — чтение почты, `WritableMailConnector` — ещё и команды почты, `MessengerConnector` — работу с чатами. Для IMAP/SMTP с OAuth и паролем приложения есть `ImapMailbox`. Конкретные примеры — `MailRuConnector`, `YandexConnector`, `GmailConnector`, `TelegramConnector` и `WhatsAppConnector`.
-2. Укажите уникальный `id` длиной до 16 символов, подпись, способы входа, действия и события. Каждый `ConnectionMethod` объявляет форму входных данных. Проверяйте доступность настроек в `configured`. Общий метод `connect` проверяет выбранный способ и поля формы, затем вызывает `open_connection`. Возвращайте из `open_connection` подтверждённый или ожидающий подключения `Source`, а для авторизации через браузер — `AuthorizationRedirect`. Обработку callback, промежуточных шагов входа и отзыва реализует коннектор. Учетные данные хранятся зашифрованными.
-3. Для существующего действия используйте определение семейства. Новое `Action` связывает стабильный идентификатор, метод, тип цели, маршрут и Pydantic-модели входа и результата. Операции чтения через `actions_read` принимают разрешённую цель и аргументы и возвращают значение по выходной схеме. Команды через `actions_submit` возвращают квитанцию хаба. Внутренний метод команды получает проверенную область и аргументы, а для цели-сообщения — также прочитанное сообщение. Идентификаторы аргументов, обозначающих места назначения, перечисляются в `location_arguments`. Если операция передаёт данные конкретному адресату или чату, верните эффективные ограничения в `command_scope` или `message_scope` для проверки прав.
-4. Объявляйте события при наличии реализации `Observable`. Для истории сообщений `MessageUpdates` преобразует страницу изменений в отдельные вызовы обработчика. Для другого семейства реализуйте `baseline(location)` и `collect_updates(location, cursor, receive)`. `baseline` возвращает курсор и числовую границу для нового наблюдения. `collect_updates` передаёт в `receive` каждый `ChannelUpdate` и возвращает следующую позицию. У события есть канал, тип, область, устойчивый ключ конкретного события, числовая позиция в этой области и JSON-данные. Повтор одного события сохраняет его ключ. Для источника с push тот же обработчик передаётся в `background_runtime`. При утрате истории коннектор сообщает `UpdateGap` с позицией восстановления.
-5. Зарегистрируйте конкретный класс в `api/app/interfaces/sources/registry.py`. Кабинет, API и фоновые процессы используют этот реестр. В БД сохраняется стабильный идентификатор провайдера. Объявите ограничения текущего подключения в `available_actions`. Например, IMAP-коннектор предлагает перенос в корзину после обнаружения папки корзины и команды MOVE.
-
-## Обновления и подписки
-
-Сбор владельца и подписка интеграции — независимые причины наблюдать одну и ту же область. Позиция источника общая, начальная граница у каждого потребителя своя. При включении сбора владелец получает новые изменения с текущей позиции. Когда владелец выключает сбор, действующие подписки продолжают получать события. После отключения последнего потребителя обычный опрос прекращается. Уже отправленный сигнал о необходимости опроса повторно проверяет наличие потребителей.
-
-Позиция и принятые события из одной страницы сохраняются транзакционно. Хранилище распознаёт повтор по каналу, типу, области и ключу события. Для `message.received` ключ — внутренний идентификатор сообщения. Исходящая доставка сообщений проверяет действующее разрешение интеграции перед отправкой ссылки. Самостоятельное наблюдение владельца сохраняет событие в хабе без создания внешней доставки.
-
-Подписка действует семь дней. Для продления повторите регистрацию до `refreshBefore`. [Схема подписки и подпись вебхука](agent-interface.md#события-и-вебхуки) · [Позиции и восстановление](architecture.md#наблюдение-и-доставка)
+Owner monitoring and agent subscriptions can share a provider position while keeping separate start boundaries. New events pass through the delivery policy for `message.received`. Renew before `refreshBefore`. After a history gap, reconcile messages at the source. See [events and webhooks](agent-interface.md#events-and-webhooks).

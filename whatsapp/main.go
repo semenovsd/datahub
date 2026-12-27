@@ -1,4 +1,4 @@
-// The linked device is owned by this process. Data Hub handles user access,
+// The linked device is owned by this process. DataHub handles user access,
 // command receipts and observation. The socket is shared only with its workers.
 package main
 

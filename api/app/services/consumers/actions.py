@@ -106,8 +106,8 @@ async def resolve_private_chat(
                 continue
             if match is not None:
                 raise HubError(
-                    "Найдено несколько личных чатов. Уточните provider или connection_id. "
-                    "Для выбора по ref используйте hub_discover и messages_search.",
+                    "Multiple private chats matched. Specify provider or connection_id. "
+                    "Use hub_discover and messages_search to select by ref.",
                     409,
                 )
             match = ResolvedChat(
@@ -120,7 +120,7 @@ async def resolve_private_chat(
             )
     if match is None:
         raise HubError(
-            "Личный чат по полным словам не найден. Проверьте варианты через hub_discover.",
+            "No private chat matched all whole words. Use hub_discover to check available names.",
             404,
         )
     return match
@@ -377,7 +377,7 @@ async def submit(
     )
     if existing:
         if checksum != existing.fingerprint:
-            raise HubError("Этот ключ уже использован с другими аргументами.", 409)
+            raise HubError("This key was already used with different arguments.", 409)
         # A completed draft or moved message may no longer exist at its old ID.
         return receipt(existing, locked)
     await prepare_dispatch(db, connector, action, payload, native)
@@ -725,7 +725,7 @@ async def invoke(
                 summary = page(count, cursor, response)
                 if size(summary) > request.max_bytes:
                     raise HubError(
-                        "Действие превышает max_bytes. Уточните запрос.", 413
+                        "The action exceeds max_bytes. Narrow your request.", 413
                     )
                 return summary
             return response

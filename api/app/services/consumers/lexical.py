@@ -122,7 +122,7 @@ def rank_labels(labels: dict[str, str], query: Keywords) -> list[str]:
                 )
         except sqlite3.Error as exc:
             raise HubError(
-                "Ошибка поиска FTS5 в доступных чатах и папках.", 500
+                "FTS5 search failed in the available chats and folders.", 500
             ) from exc
 
     def priority(key: str) -> tuple[bool, bool, bool, float, str, str]:

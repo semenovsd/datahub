@@ -74,7 +74,7 @@ def trim_preview(row: Fields, response: Fields, filters: Recent) -> None:
         row[column] = filters.terms.excerpt(full, low)
     if size(response) > budget:
         raise HubError(
-            "Курсор и ссылка не помещаются в max_bytes. Увеличьте лимит.", 413
+            "The cursor and reference exceed max_bytes. Increase the limit.", 413
         )
 
 
@@ -136,7 +136,7 @@ async def collect(
         )
         if anchor and (not candidates or digest(candidates[0][1].native) != anchor):
             raise HubError(
-                "Граница страницы изменилась. Обновите поиск с первой страницы.", 409
+                "The page boundary changed. Restart the search from the first page.", 409
             )
         anchor = None
         for number, msg, matched in candidates:
@@ -162,7 +162,7 @@ async def collect(
         offset = 0
         if following:
             if following == position:
-                raise HubError("Источник повторил позицию поиска. Выдача неполна.", 502)
+                raise HubError("The source repeated a search position. Results are incomplete.", 502)
             position = following
         else:
             index += 1
@@ -240,7 +240,7 @@ class SearchWindow:
             if len(self.rows) < 2:
                 if not self.rows:
                     raise HubError(
-                        "Позиция источника превышает max_bytes. Увеличьте лимит.", 413
+                        "The source cursor exceeds max_bytes. Increase the limit.", 413
                     )
                 trim_preview(self.rows[0], response, filters)
                 break

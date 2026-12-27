@@ -38,7 +38,7 @@ func identifyChat(jid, own types.JID) chatInfo {
 	}
 	switch {
 	case jid == own.ToNonAD():
-		return chatInfo{ID: jid.String(), Kind: "saved", Label: "Избранное"}
+		return chatInfo{ID: jid.String(), Kind: "saved", Label: "Saved Messages"}
 	case jid.Server == types.GroupServer:
 		return chatInfo{ID: jid.String(), Kind: "group"}
 	case jid.Server == types.DefaultUserServer:

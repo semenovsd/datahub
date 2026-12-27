@@ -1,26 +1,26 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 
-{% block title %}Новый агент · Data Hub{% endblock %}
+{% block title %}New agent · DataHub{% endblock %}
 {% block content %}
 <article class="form-card">
-    <a class="breadcrumb" href="/integrations/">{{ icon('arrow-left') }} Агенты</a>
+    <a class="breadcrumb" href="/integrations/">{{ icon('arrow-left') }} Agents</a>
     <header class="form-heading">
-        <h1>Новый агент</h1>
-        <p class="muted">После создания вы получите токен. Доступ к источникам настраивается отдельно.</p>
+        <h1>New agent</h1>
+        <p class="muted">You will receive a token when you create the agent. Set up source access separately.</p>
     </header>
     <form method="post" class="stack">
         {% include "_csrf.html" %}
         <label class="field">
-            Название агента или приложения
-            <input name="name" required maxlength="120" placeholder="Например, Codex">
+            Agent or application name
+            <input name="name" required maxlength="120" placeholder="For example, Codex">
         </label>
         <label class="field">
-            Адрес возврата OAuth
-            <input type="url" name="redirect_uri" maxlength="2048" placeholder="Необязательно">
-            <small class="muted">Укажите точный адрес, только если клиент MCP использует OAuth.</small>
+            OAuth redirect URI
+            <input type="url" name="redirect_uri" maxlength="2048" placeholder="Optional">
+            <small class="muted">Enter the exact redirect URI only if your MCP client uses OAuth.</small>
         </label>
-        <button class="full">{{ icon('plus') }} Создать агента</button>
+        <button class="full">{{ icon('plus') }} Create agent</button>
     </form>
 </article>
 {% endblock %}

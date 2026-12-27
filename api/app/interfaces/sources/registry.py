@@ -105,7 +105,7 @@ def connector_type(provider: str) -> type[Connector]:
     try:
         return CONNECTORS[provider]
     except KeyError:
-        raise HubError(f"Неизвестный коннектор {provider}.", 404) from None
+        raise HubError(f"Unknown connector {provider}.", 404) from None
 
 
 def owner_source(channel: Source, owner: int) -> Connector:

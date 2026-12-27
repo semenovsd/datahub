@@ -1,31 +1,31 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 
-{% block title %}Подключение агента · Data Hub{% endblock %}
+{% block title %}Connect agent · DataHub{% endblock %}
 {% block content %}
 <article class="form-card">
     <header class="form-heading">
-        <h1>Подключить агента?</h1>
-        <p><strong>{{ consumer.name }}</strong> запрашивает доступ к Data Hub.</p>
+        <h1>Connect this agent?</h1>
+        <p><strong>{{ consumer.name }}</strong> is requesting access to DataHub.</p>
     </header>
     <div class="form-heading">
-        <span class="muted">Адрес возврата</span>
+        <span class="muted">Redirect URI</span>
         <code>{{ consumer.redirect_uri }}</code>
     </div>
     <section class="stack">
-        <h2>Правила доступа</h2>
+        <h2>Access rules</h2>
         {% for source in sources %}
             <a href="/integrations/{{ consumer.id }}/channels/{{ source.id }}/" target="_blank" rel="noopener">
                 {{ source.name }} {{ icon('external-link', 15) }}
             </a>
         {% else %}
-            <p class="muted">У агента пока нет доступа к источникам.</p>
+            <p class="muted">This agent has no access to sources yet.</p>
         {% endfor %}
     </section>
     <form method="post" class="actions">
         {% include "_csrf.html" %}
-        <button name="decision" value="allow">Разрешить</button>
-        <button class="secondary" name="decision" value="deny">Отмена</button>
+        <button name="decision" value="allow">Allow</button>
+        <button class="secondary" name="decision" value="deny">Cancel</button>
     </form>
 </article>
 {% endblock %}

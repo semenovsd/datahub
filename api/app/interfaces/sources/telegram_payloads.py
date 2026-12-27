@@ -38,7 +38,7 @@ def draft_state(source: UUID, chat: int, draft: Fields | None) -> DraftState:
         return DraftState(exists=True, editable=False)
     formatted = content.get("text")
     if not isinstance(formatted, dict) or not isinstance(formatted.get("text"), str):
-        raise HubError("Telegram вернул некорректный текст черновика.", 502)
+        raise HubError("Telegram returned invalid draft text.", 502)
     return DraftState(
         exists=True,
         editable=True,

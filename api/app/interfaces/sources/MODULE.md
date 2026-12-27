@@ -1,45 +1,25 @@
-# Мессенджеры Data Hub
+# Messaging connectors
 
-## Задача и границы
+## Scope
 
-Владелец подключает Telegram по существующей процедуре или WhatsApp по QR в кабинете.
-Доступ назначается каждой паре потребитель и подключение отдельно.
-Агент выбирает чат, читает доступную историю, скачивает вложения и выполняет
-разрешённые действия через MCP или HTTP. Просмотр не меняет прочитанность.
-Синхронизированная история WhatsApp может быть неполной.
+The owner connects Telegram through the sign-in flow or links WhatsApp by QR code. Each consumer has separate permissions for each connection. Agents select a chat, read available history, download files and perform allowed actions through MCP or HTTP. Viewing messages preserves read status. WhatsApp history may be incomplete.
 
-## Контракт
+## Contract
 
-- MessengerConnector задаёт общие операции. Регистрация через registry.py.
-- hub_discover публикует поддержанные действия в пределах выданных прав.
-  chat_recent учитывает подключение и отвергает неоднозначное имя.
-- chat_send с connection_id и chat_ref адресует ровно один чат.
-  Старые username и chat_id Telegram продолжают работать.
-- Пересылка разрешается в пределах одного подключения. Прочтение истории
-  отличается от ручной метки. Черновики и другие действия публикуются
-  только при поддержке провайдера. Прежние ID Telegram сохраняются.
-- Разрыв сессии не означает пустую историю. Повтор команды с тем же
-  request_key возвращает квитанцию. Неизвестный исход требует сверки.
+- `MessengerConnector` defines the common operations. Register providers in [registry.py](registry.py).
+- `hub_discover` advertises the supported actions granted to the caller. `chat_recent` considers the connection and rejects ambiguous names.
+- `chat_send` targets a single conversation using `connection_id` and `chat_ref`. Telegram also accepts `username` or `chat_id`.
+- Forward within one connection. Distinguish reading through a message from manually marking a chat. Expose drafts and other actions only when the provider supports them. Keep existing Telegram action IDs.
+- A disconnected session must surface as a failure. Retrying the same command with its `request_key` returns the receipt. Reconcile unknown outcomes at the source.
 
-## Выполнение и данные
+## Execution and storage
 
-1. Штатный экран подключения показывает владельцу временный QR-код.
-   Telegram обслуживает observer с TDLib. Для WhatsApp сессией владеет
-   внутренний сервис whatsmeow, не публикующий порт на хосте.
-2. Данные сессии и доступная история WhatsApp разделены по подключениям.
-   Файлы скачиваются по запросу. При отключении доступ отзывается,
-   локальное состояние подключения удаляется.
-3. ConsumerSource проверяет права и применяет исключения. Worker ещё раз
-   проверяет права перед исполнением. События идут через штатное наблюдение.
-   Контракт команд описан в ../../services/consumers/MODULE.md.
+1. The dashboard displays a short-lived QR code for the owner. The observer runs TDLib for Telegram. A private whatsmeow service owns WhatsApp sessions without exposing a host port.
+2. Store WhatsApp sessions and synced history separately by connection. Fetch files on demand. Disconnecting revokes access and removes local state for that connection.
+3. `ConsumerSource` checks grants and exclusions. The worker checks again before execution. Events use the standard monitoring path. See the [command contract](../../services/consumers/MODULE.md).
 
-## Нагрузка и приёмка
+## Load and acceptance
 
-Обычный запрос охватывает 20 сообщений, максимальная страница MCP — 100.
-При двух параллельных запросах это до 200 возвращаемых записей до ограничения
-по байтам. Общий лимит файла chat_send — 1 МиБ. Время поиска измеряем
-до первой страницы и до полного обхода, контролируем размер кэша и повторное
-подключение. При потере событий или достижении таймаута пересматриваем выборку.
-На реальных аккаунтах проверяем вход, изоляцию, поиск, текст, файл, ответ,
-пересылку и статусы в чатах с собой, повтор запроса, рестарт и отзыв доступа.
-Без сопряжённого телефона сквозной сценарий WhatsApp остаётся непроверенным.
+An ordinary request covers 20 messages. An MCP page holds up to 100, so two concurrent requests return at most 200 entries before byte limits. `chat_send` accepts a single file up to 1 MiB. Measure time to first page and full traversal, cache size and reconnection. Review the query window after timeouts or lost events.
+
+Use real accounts to verify sign-in, isolation, search, text, files, replies, forwarding, saved-chat status, replay, restart and revocation. Full WhatsApp verification requires a paired phone.

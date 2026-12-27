@@ -67,17 +67,17 @@ class Search(Input):
     unread: bool | None = Field(
         default=None,
         strict=True,
-        description="Статус входящего сообщения. Ручная отметка чата не меняет историю.",
+        description="Incoming message status. Manually marking a chat does not change its history.",
     )
-    flagged: bool | None = Field(default=None, strict=True, description="Флаг письма")
+    flagged: bool | None = Field(default=None, strict=True, description="Email flag")
     has_attachments: bool | None = Field(default=None, strict=True)
     since: AwareDatetime | date | None = Field(
         default=None,
-        description="Включительно. Дата UTC или ISO 8601 с часовым поясом.",
+        description="Inclusive. Use a UTC date or ISO 8601 timestamp with a time zone.",
     )
     before: AwareDatetime | date | None = Field(
         default=None,
-        description="Исключительно. Дата UTC или ISO 8601 с часовым поясом.",
+        description="Exclusive. Use a UTC date or ISO 8601 timestamp with a time zone.",
     )
     location: UUID | None = None
     cursor: str = Field(default="", max_length=4096)
@@ -90,7 +90,7 @@ class Search(Input):
                 return date.fromisoformat(raw)
             instant = datetime.fromisoformat(raw)
             if instant.tzinfo is None:
-                raise ValueError("Для времени нужен часовой пояс.")
+                raise ValueError("Include a time zone with the timestamp.")
             return instant
         return raw
 
@@ -111,7 +111,7 @@ class Search(Input):
     @model_validator(mode="after")
     def ordered_dates(self) -> "Search":
         if self.start and self.end and self.start >= self.end:
-            raise ValueError("Дата начала должна предшествовать конечной дате.")
+            raise ValueError("The start date must precede the end date.")
         return self
 
     def matches(self, message: Message) -> bool:
@@ -162,21 +162,21 @@ class SendChat(Input):
     connection_id: UUID
     request_key: Key
     chat_ref: UUID | None = Field(
-        default=None, description="ref чата из hub_discover для этого подключения"
+        default=None, description="Chat reference from hub_discover for this connection"
     )
     username: str | None = Field(
         default=None,
         pattern=r"^@?[a-zA-Z0-9_]{1,32}$",
-        description="@username пользователя или бота Telegram",
+        description="Telegram user or bot @username",
     )
     chat_id: int | None = Field(
         default=None,
         strict=True,
         gt=-(2**52),
         lt=2**52,
-        description="Числовой ID чата Telegram",
+        description="Numeric Telegram chat ID",
     )
-    text: Text | None = Field(default=None, description="Текст или подпись к файлу")
+    text: Text | None = Field(default=None, description="Message text or file caption")
     filename: str | None = Field(
         default=None, min_length=1, max_length=255, pattern=r"^[^/\\\x00-\x1f\x7f]+$"
     )
@@ -184,7 +184,7 @@ class SendChat(Input):
         default=None,
         min_length=4,
         max_length=4 * ((CHAT_FILE_LIMIT + 2) // 3),
-        description="Содержимое одного документа до 1 МиБ в Base64 без префикса и переносов строк",
+        description="One document up to 1 MiB, encoded in Base64 without a prefix or line breaks",
     )
 
     @field_validator("username")
@@ -198,18 +198,18 @@ class SendChat(Input):
             sum(v is not None for v in (self.chat_ref, self.username, self.chat_id))
             != 1
         ):
-            raise ValueError("Укажите ровно одно поле из chat_ref, username, chat_id.")
+            raise ValueError("Specify exactly one of chat_ref, username or chat_id.")
         if self.chat_id == 0:
-            raise ValueError("chat_id не может быть нулевым.")
+            raise ValueError("chat_id cannot be zero.")
         if self.file_base64 is None and self.filename is None:
             if self.text is None:
-                raise ValueError("Добавьте текст или документ.")
+                raise ValueError("Provide text or a document.")
             return self
         if not self.filename or not self.file_base64:
-            raise ValueError("Для документа нужны filename и file_base64.")
+            raise ValueError("A document requires filename and file_base64.")
         validate_upload(self.filename, self.file_base64)
         if self.text and len(self.text) > 1024:
-            raise ValueError("Подпись к документу ограничена 1024 символами.")
+            raise ValueError("Document captions can contain up to 1,024 characters.")
         return self
 
 
@@ -220,13 +220,13 @@ def validate_upload(filename: str, file_base64: str) -> None:
         or len(filename.encode()) > 255
         or any(char in filename for char in "/\\\r\n\x00")
     ):
-        raise ValueError("Некорректное имя документа.")
+        raise ValueError("Invalid document name.")
     try:
         content = base64.b64decode(file_base64, validate=True)
     except (ValueError, binascii.Error) as exc:
-        raise ValueError("Некорректные данные Base64.") from exc
+        raise ValueError("Invalid Base64 data.") from exc
     if not 0 < len(content) <= CHAT_FILE_LIMIT:
-        raise ValueError("Документ должен содержать от 1 байта до 1 МиБ.")
+        raise ValueError("The document must be between 1 byte and 1 MiB.")
 
 
 class CatalogRead(Input):
@@ -247,7 +247,7 @@ class BatchTargets(Input):
     @classmethod
     def unique_refs(cls, refs: list[UUID]) -> list[UUID]:
         if len(refs) != len(set(refs)):
-            raise ValueError("Список сообщений содержит повторяющиеся ссылки.")
+            raise ValueError("The message list contains duplicate references.")
         return refs
 
 

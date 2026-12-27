@@ -33,7 +33,7 @@ class Migration(migrations.Migration):
                     models.CharField(
                         choices=[
                             ("mailru", "Mail.ru"),
-                            ("yandex", "Яндекс Почта"),
+                            ("yandex", "Yandex Mail"),
                             ("gmail", "Gmail"),
                             ("telegram", "Telegram"),
                         ],

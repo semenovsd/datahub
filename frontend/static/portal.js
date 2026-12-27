@@ -12,11 +12,11 @@ for (const button of document.querySelectorAll("[data-copy]")) {
         const input = document.getElementById(button.dataset.copy);
         try {
             await navigator.clipboard.writeText(input.value);
-            showFeedback("Скопировано");
+            showFeedback("Copied");
         } catch {
             input.focus();
             input.select();
-            showFeedback("Не удалось скопировать. Скопируйте значение вручную.");
+            showFeedback("Could not copy. Copy the value manually.");
         }
     });
 }
@@ -26,7 +26,7 @@ for (const button of document.querySelectorAll("[data-reveal]")) {
     button.addEventListener("click", () => {
         const masked = input.type === "password";
         input.type = masked ? "text" : "password";
-        button.setAttribute("aria-label", masked ? "Скрыть токен" : "Показать токен");
+        button.setAttribute("aria-label", masked ? "Hide token" : "Show token");
         button.setAttribute("aria-pressed", String(masked));
     });
 }
@@ -69,7 +69,7 @@ for (const input of document.querySelectorAll("[data-filter]")) {
     });
 }
 
-const dateFormat = new Intl.DateTimeFormat("ru-RU", {dateStyle: "short", timeStyle: "medium"});
+const dateFormat = new Intl.DateTimeFormat("en-US", {dateStyle: "short", timeStyle: "medium"});
 for (const time of document.querySelectorAll("time[datetime]")) {
     time.title = time.textContent;
     time.textContent = dateFormat.format(new Date(time.dateTime));

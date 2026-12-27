@@ -31,7 +31,7 @@ class MailFile(Input):
 def upload_budget(files: list[MailFile]) -> list[MailFile]:
     size = sum(len(f.file_base64) // 4 * 3 - f.file_base64.count("=") for f in files)
     if size > FILE_BYTES:
-        raise ValueError("Вложения письма вместе не должны превышать 1 МиБ.")
+        raise ValueError("Email attachments cannot exceed 1 MiB in total.")
     return files
 
 
@@ -53,11 +53,11 @@ class MailForward(Compose):
 
 
 class Destination(Input):
-    destination_ref: UUID = Field(description="Ссылка на папку или метку назначения")
+    destination_ref: UUID = Field(description="Destination folder or label reference")
 
 
 class GmailMove(Destination):
-    source_ref: UUID = Field(description="Ссылка на снимаемую метку сообщения")
+    source_ref: UUID = Field(description="Reference to the label to remove from the message")
 
 
 class FolderName(Input):
@@ -70,12 +70,12 @@ class DraftContent(Envelope):
     text: str = Field(default="", max_length=64000)
     attachments: Files | None = Field(
         default=None,
-        description="При изменении отсутствие поля сохраняет файлы, [] удаляет их.",
+        description="When editing, omit this field to keep the files or pass [] to remove them.",
     )
 
 
 class DraftTarget(Input):
-    draft_ref: DraftRef = Field(description="Ссылка на актуальную версию черновика")
+    draft_ref: DraftRef = Field(description="Reference to the current draft version")
 
 
 class DraftUpdate(DraftTarget):
@@ -94,7 +94,7 @@ class DraftUpdate(DraftTarget):
             getattr(self, field) is None
             for field in self.model_fields_set - {"draft_ref"}
         ):
-            raise ValueError("Укажите изменяемые поля черновика.")
+            raise ValueError("Specify the draft fields to change.")
         return self
 
 

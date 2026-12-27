@@ -42,7 +42,7 @@ def main() -> None:
         )
     }
     if set(names.values()) != set(model_names.values()):
-        raise RuntimeError("Generated mappings do not match the Data Hub tables")
+        raise RuntimeError("Generated mappings do not match the DataHub tables")
     generated = re.sub(
         r"\b(?:" + "|".join(names) + r")\b", lambda m: names[m[0]], generated
     )

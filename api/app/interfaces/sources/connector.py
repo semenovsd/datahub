@@ -38,7 +38,7 @@ class ConnectionMethod:
 
 class InvalidConnectionFields(HubError):
     def __init__(self, errors: dict[str, list[dict[str, str]]]) -> None:
-        super().__init__("Некорректные поля подключения.")
+        super().__init__("Invalid connection fields.")
         self.errors = errors
 
 
@@ -77,7 +77,7 @@ class Action:
             # A command with message_refs targets the connection, never a live query.
             refs = BatchTargets.model_json_schema()["properties"]["message_refs"]
             refs["description"] = (
-                "Для пакета используйте connection_id как target_ref. Все сообщения из одного подключения."
+                "For a batch, set target_ref to connection_id. All messages must belong to one connection."
             )
             schema["properties"]["message_refs"] = refs
         return schema
@@ -149,7 +149,7 @@ class Connector(ABC):
         for choice in cls.methods:
             if choice.id == method:
                 return choice
-        raise HubError(f"{cls.label}: неизвестный способ подключения {method}.", 400)
+        raise HubError(f"{cls.label} does not support the {method} connection method.", 400)
 
     @classmethod
     @abstractmethod
@@ -162,7 +162,7 @@ class Connector(ABC):
         choice = cls.connection_method(method)
         if not cls.configured(method):
             raise HubError(
-                f"{cls.label}: способ подключения «{choice.label}» не настроен.", 503
+                f"The {choice.label} connection method is not configured for {cls.label}.", 503
             )
         try:
             validated = choice.form.for_installation().model_validate(fields)
@@ -274,7 +274,7 @@ class UpdateGap(Exception):
 
     def __init__(self, cursor: str) -> None:
         self.cursor = cursor
-        super().__init__("Источник потерял позицию наблюдения.")
+        super().__init__("The source lost its monitoring cursor.")
 
 
 class WebhookSource(ABC):

@@ -85,7 +85,7 @@ MEDIA_PARTS = {
 
 PRIVATE_SENDERS = SearchSummary(
     "telegram.private_senders",
-    "Кто писал в личку за период. Имена людей и время последнего входящего без ботов и служебных событий.",
+    "List private senders and the time of their last message in the period. Excludes bots and service events.",
     PrivateSenderPeriod,
     "private_senders",
     PrivateSenders,
@@ -147,7 +147,7 @@ def message_command(
 
 REMOVE_REACTION = Action(
     "telegram.reaction.remove",
-    "Снять реакцию",
+    "Remove a reaction",
     Reaction,
     "remove_reaction",
     "actions_submit",
@@ -157,7 +157,7 @@ REMOVE_REACTION = Action(
 )
 REPLACE_REACTION = Action(
     "telegram.reaction.replace",
-    "Заменить реакцию",
+    "Replace a reaction",
     ReplaceReaction,
     "replace_reaction",
     "actions_submit",
@@ -167,7 +167,7 @@ REPLACE_REACTION = Action(
 )
 GET_DRAFT = Action(
     "telegram.draft.get",
-    "Получить черновик чата",
+    "Get a chat draft",
     Input,
     "get_draft",
     "actions_read",
@@ -176,18 +176,18 @@ GET_DRAFT = Action(
 )
 CREATE_DRAFT = chat_command(
     "draft.create",
-    "Создать текстовый черновик, если его нет",
+    "Create a text draft if none exists",
     "create_draft",
     TelegramText,
 )
 UPDATE_DRAFT = chat_command(
-    "draft.update", "Изменить текст черновика", "update_draft", DraftUpdate
+    "draft.update", "Edit draft text", "update_draft", DraftUpdate
 )
 SEND_DRAFT = chat_command(
-    "draft.send", "Отправить версию черновика в этот чат", "send_draft", DraftVersion
+    "draft.send", "Send this draft version to the chat", "send_draft", DraftVersion
 )
 CLEAR_DRAFT = chat_command(
-    "draft.clear", "Очистить версию черновика", "clear_draft", DraftVersion
+    "draft.clear", "Clear this draft version", "clear_draft", DraftVersion
 )
 TELEGRAM_ACTIONS = (
     PRIVATE_SENDERS,
@@ -198,27 +198,27 @@ TELEGRAM_ACTIONS = (
     UPDATE_DRAFT,
     SEND_DRAFT,
     CLEAR_DRAFT,
-    chat_command("chat.pin", "Закрепить чат", "pin_chat"),
-    chat_command("chat.unpin", "Открепить чат", "unpin_chat"),
-    chat_command("chat.archive", "Переместить чат в архив", "archive_chat"),
-    chat_command("chat.unarchive", "Вернуть чат из архива", "unarchive_chat"),
-    chat_command("chat.mute", "Отключить уведомления чата", "mute_chat", MuteChat),
-    chat_command("chat.unmute", "Включить уведомления чата", "unmute_chat"),
+    chat_command("chat.pin", "Pin chat", "pin_chat"),
+    chat_command("chat.unpin", "Unpin chat", "unpin_chat"),
+    chat_command("chat.archive", "Archive chat", "archive_chat"),
+    chat_command("chat.unarchive", "Unarchive chat", "unarchive_chat"),
+    chat_command("chat.mute", "Mute chat", "mute_chat", MuteChat),
+    chat_command("chat.unmute", "Unmute chat", "unmute_chat"),
     chat_command(
         "media.send",
-        "Отправить документ, фото, видео, аудио или голосовое сообщение",
+        "Send a document, photo, video, audio file or voice message",
         "send_media",
         TelegramUpload,
     ),
     message_command(
-        "edit", "Изменить текст или подпись сообщения", "edit_message", TelegramText
+        "edit", "Edit message text or caption", "edit_message", TelegramText
     ),
-    message_command("delete", "Удалить сообщение только у себя", "delete_message"),
+    message_command("delete", "Delete a message for me", "delete_message"),
     message_command(
-        "delete_for_all", "Удалить сообщение у всех участников", "delete_for_all"
+        "delete_for_all", "Delete a message for everyone", "delete_for_all"
     ),
-    message_command("pin", "Закрепить сообщение в чате без уведомления", "pin_message"),
-    message_command("unpin", "Открепить сообщение в чате", "unpin_message"),
+    message_command("pin", "Pin a message without notifying the chat", "pin_message"),
+    message_command("unpin", "Unpin a message", "unpin_message"),
 )
 
 
@@ -258,7 +258,7 @@ class TelegramApplication:
 
 class PhoneFields(ConnectionFields):
     phone: str = Field(
-        title="Номер телефона с кодом страны",
+        title="Phone number with country code",
         pattern=r"^\+[1-9][0-9]{6,14}$",
         json_schema_extra={"format": "tel"},
     )
@@ -280,7 +280,7 @@ class TelegramForm(PhoneFields):
     @classmethod
     def valid_id(cls, identifier: str) -> str:
         if not 0 < int(identifier) <= TelegramApplication.MAX_API_ID:
-            raise ValueError("API ID должен быть положительным 32-битным числом.")
+            raise ValueError("API ID must be a positive 32-bit integer.")
         return identifier
 
 
@@ -311,12 +311,12 @@ def request(channel: Source, method: str, arguments: Fields) -> Fields:
                 code = response.get("code")
                 if code == 409 and response.get("message") == "DRAFT_CHANGED":
                     raise ProviderRejected(
-                        "Черновик изменён. Запросите актуальную версию.", 409
+                        "The draft has changed. Get the latest version.", 409
                     )
                 if method in {"searchPublicChat", "createPrivateChat", "getChat"}:
                     if code == 429:
                         raise ProviderRejected(
-                            "Telegram временно ограничил поиск адресата.", 429
+                            "Telegram temporarily limited recipient lookups.", 429
                         )
                     if code in {400, 403, 404}:
                         raise Unavailable()
@@ -327,27 +327,27 @@ def request(channel: Source, method: str, arguments: Fields) -> Fields:
                 }:
                     if code == 429:
                         raise ProviderRejected(
-                            "Telegram временно ограничил попытки входа. Повторите позже.",
+                            "Telegram temporarily limited sign-in attempts. Try again later.",
                             429,
                         )
                     if code == 400:
                         raise ProviderRejected(
-                            "Telegram отклонил ответ. Проверьте введённые данные.", 400
+                            "Telegram rejected the response. Check your entry.", 400
                         )
                 raise ProviderRejected(
-                    f"Telegram отклонил {method} для источника {channel.id}.", 502
+                    f"Telegram rejected {method} for source {channel.id}.", 502
                 )
             return response
         time.sleep(0.25)
     raise HubError(
-        f"Telegram не подтвердил {method} до истечения времени ожидания.", 504
+        f"Telegram did not confirm {method} before the timeout.", 504
     )
 
 
 class TelegramConnector(MessageUpdates, MessengerConnector):
     id = "telegram"
     label = "Telegram"
-    methods = (ConnectionMethod("phone", "Подключить Telegram", TelegramForm),)
+    methods = (ConnectionMethod("phone", "Connect Telegram", TelegramForm),)
     actions = (
         *MessengerConnector.actions,
         *messenger_actions(id, ChatStatus),
@@ -355,30 +355,30 @@ class TelegramConnector(MessageUpdates, MessengerConnector):
     )
     chat_lists = ("chatListMain", "chatListArchive")
     challenges: ClassVar[dict[str, tuple[str, str, str]]] = {
-        "WaitCode": ("checkAuthenticationCode", "code", "Код подтверждения Telegram"),
+        "WaitCode": ("checkAuthenticationCode", "code", "Telegram verification code"),
         "WaitPassword": (
             "checkAuthenticationPassword",
             "password",
-            "Пароль двухэтапной аутентификации",
+            "Two-step verification password",
         ),
         "WaitEmailAddress": (
             "setAuthenticationEmailAddress",
             "email_address",
-            "Адрес электронной почты",
+            "Email address",
         ),
-        "WaitEmailCode": ("checkAuthenticationEmailCode", "code", "Код из письма"),
+        "WaitEmailCode": ("checkAuthenticationEmailCode", "code", "Email verification code"),
     }
     login_errors: ClassVar[dict[str, str]] = {
-        "parameters_failed": "Не удалось открыть сеанс TDLib. Проверьте реквизиты приложения и хранилище сеансов.",
-        "application_rejected": "Telegram отклонил реквизиты приложения. Проверьте API ID и API Hash и начните подключение заново.",
-        "phone_failed": "Telegram отклонил вход по этому номеру. Проверьте номер и начните подключение заново.",
-        "login_rate_limited": "Telegram временно ограничил попытки входа. Начните подключение позже.",
-        "identity_failed": "Не удалось подтвердить идентификатор аккаунта Telegram.",
-        "account_changed": "Telegram вернул другой аккаунт. Подключите его отдельным источником.",
-        "session_closed": "Сеанс Telegram завершён. Подключите аккаунт заново.",
-        "WaitRegistration": "Для этого номера требуется регистрация в Telegram.",
-        "WaitPremiumPurchase": "Telegram требует покупки подписки для входа по этому номеру.",
-        "WaitOtherDeviceConfirmation": "Telegram запросил подтверждение на другом устройстве. Этот способ входа пока не поддерживается.",
+        "parameters_failed": "Could not open the TDLib session. Check the app credentials and session storage.",
+        "application_rejected": "Telegram rejected the app credentials. Check the API ID and API Hash and start again.",
+        "phone_failed": "Telegram rejected sign-in for this phone number. Check the number and start again.",
+        "login_rate_limited": "Telegram temporarily limited sign-in attempts. Start again later.",
+        "identity_failed": "Could not verify the Telegram account ID.",
+        "account_changed": "Telegram returned a different account. Connect it as a separate source.",
+        "session_closed": "Your Telegram session has ended. Reconnect the account.",
+        "WaitRegistration": "Register this phone number with Telegram first.",
+        "WaitPremiumPurchase": "Telegram requires a paid subscription to sign in with this number.",
+        "WaitOtherDeviceConfirmation": "Telegram requested confirmation on another device. DataHub does not support this sign-in method yet.",
     }
 
     @classmethod
@@ -392,7 +392,7 @@ class TelegramConnector(MessageUpdates, MessengerConnector):
         phone = fields["phone"]
         application = TelegramApplication.for_source(fields)
         if application is None:
-            raise HubError("Для подключения Telegram нужны API ID и API Hash.")
+            raise HubError("Enter an API ID and API Hash to connect Telegram.")
         credentials = seal(
             {
                 "phone": phone,
@@ -412,7 +412,7 @@ class TelegramConnector(MessageUpdates, MessengerConnector):
         method, field, prompt = self.challenges[status]
         if answer is not None:
             if not answer:
-                raise HubError(f"{self.label}: введите значение поля «{prompt}».")
+                raise HubError(f"Enter a value for {prompt} to connect {self.label}.")
             request(
                 self.channel,
                 method,
@@ -432,7 +432,7 @@ class TelegramConnector(MessageUpdates, MessengerConnector):
             db.execute(
                 delete(TelegramCall).where(TelegramCall.channel_id == self.channel.id)
             )
-        return "Статус сеанса можно проверить в Telegram → Устройства."
+        return "Check the session status under Devices in Telegram."
 
     @classmethod
     def background_runtime(cls, receive: UpdateSink) -> BackgroundRuntime:
@@ -462,7 +462,7 @@ class TelegramConnector(MessageUpdates, MessengerConnector):
                 consumers.add(UUID(pair.removeprefix(prefix)))
             except ValueError as exc:
                 raise HubError(
-                    f"TELEGRAM_ALL_CHATS: неверный UUID потребителя для источника {self.channel.id}.",
+                    f"Invalid consumer UUID in TELEGRAM_ALL_CHATS for source {self.channel.id}.",
                     500,
                 ) from exc
         # The owner and observer need the union of eligible chats. Consumer
@@ -498,7 +498,7 @@ class TelegramConnector(MessageUpdates, MessengerConnector):
                     )
                 except ValidationError as exc:
                     raise HubError(
-                        f"Telegram: некорректный список {chat_list} для источника {self.channel.id}.",
+                        f"Invalid Telegram {chat_list} list for source {self.channel.id}.",
                         502,
                     ) from exc
                 if len(batch) < limit:
@@ -517,7 +517,7 @@ class TelegramConnector(MessageUpdates, MessengerConnector):
 
     def locations(self) -> dict[str, str]:
         return {
-            key: f"Избранное · Saved Messages · {chat.title}"
+            key: f"Saved Messages · {chat.title}"
             if key == self.channel.identity
             else chat.title
             for key, chat in self.chats.items()
@@ -619,7 +619,7 @@ class TelegramConnector(MessageUpdates, MessengerConnector):
         self, location: str, cursor: str, filters: Search, senders: list[str]
     ) -> tuple[list[Message], str]:
         if filters.flagged is not None:
-            raise HubError("Telegram не поддерживает почтовый флаг.")
+            raise HubError("Telegram does not support email flags.")
         if filters.query:
             if not self.allows_location(location):
                 raise Unavailable()
@@ -688,7 +688,7 @@ class TelegramConnector(MessageUpdates, MessengerConnector):
                     filename, mime = "video_note.mp4", "video/mp4"
         except ValidationError as exc:
             raise HubError(
-                f"Telegram вернул некорректное вложение {kind}.", 502
+                f"Telegram returned an invalid {kind} attachment.", 502
             ) from exc
         return (
             Attachment(
@@ -752,10 +752,10 @@ class TelegramConnector(MessageUpdates, MessengerConnector):
             file = TelegramDownload.model_validate(downloaded, strict=True)
         except ValidationError as exc:
             raise HubError(
-                "Telegram вернул некорректный ответ downloadFile.", 502
+                "Telegram returned an invalid downloadFile response.", 502
             ) from exc
         if not file.local.is_downloading_completed:
-            raise HubError("Telegram ещё загружает вложение.", 503)
+            raise HubError("Telegram is still downloading the attachment.", 503)
         size = file.size or file.local.downloaded_size
         end = min(size, offset + limit) if limit is not None else size
         while offset < end:
@@ -767,14 +767,14 @@ class TelegramConnector(MessageUpdates, MessengerConnector):
             )
             encoded = response.get("data")
             if not isinstance(encoded, str):
-                raise HubError("Telegram не вернул блок вложения.", 502)
+                raise HubError("Telegram did not return the attachment chunk.", 502)
             try:
                 chunk = base64.b64decode(encoded, validate=True)
             except (binascii.Error, ValueError) as exc:
-                raise HubError("Повреждён блок вложения Telegram.", 502) from exc
+                raise HubError("Corrupt Telegram attachment chunk.", 502) from exc
             if len(chunk) != length:
                 raise HubError(
-                    f"Telegram вернул {len(chunk)} из {length} байт со смещения {offset}.",
+                    f"Telegram returned {len(chunk)} of {length} bytes at offset {offset}.",
                     502,
                 )
             yield chunk
@@ -816,7 +816,7 @@ class TelegramConnector(MessageUpdates, MessengerConnector):
         properties = request(self.channel, "getMessageProperties", target)
         if properties.get(name) is not True:
             raise ProviderRejected(
-                "Действие недоступно для этого сообщения Telegram.", 403
+                "This action is unavailable for this Telegram message.", 403
             )
 
     def _send(self, location: str, method: str, payload: Fields) -> Fields:
@@ -824,7 +824,7 @@ class TelegramConnector(MessageUpdates, MessengerConnector):
         message_id = confirmation.get("message_id")
         if type(message_id) is not int or not message_id:
             raise HubError(
-                "Telegram не подтвердил идентификатор отправленного сообщения.", 502
+                "Telegram did not confirm the sent message ID.", 502
             )
         return {"message_native": native_key(location, message_id)}
 
@@ -885,7 +885,7 @@ class TelegramConnector(MessageUpdates, MessengerConnector):
             }
             or len(str(arguments["text"])) > 1024
         ):
-            raise ProviderRejected("Для подписи медиа допустимо до 1024 символов.", 400)
+            raise ProviderRejected("Media captions can contain up to 1,024 characters.", 400)
         request(self.channel, "editMessageCaption", {**target, "caption": text})
 
     def _delete(self, location: str, message: Message, *, revoke: bool) -> None:
@@ -896,7 +896,7 @@ class TelegramConnector(MessageUpdates, MessengerConnector):
             "chatTypeBasicGroup",
         ):
             raise ProviderRejected(
-                "В этом чате удаление только у себя невозможно.", 403
+                "This chat does not allow deleting messages for yourself only.", 403
             )
         prop = (
             "can_be_deleted_for_all_users" if revoke else "can_be_deleted_only_for_self"
@@ -964,7 +964,7 @@ class TelegramConnector(MessageUpdates, MessengerConnector):
             item["is_chosen"] and item["type"].get("emoji") == arguments["old_emoji"]
             for item in reactions.get("reactions", [])
         ):
-            raise ProviderRejected("На сообщении уже нет выбранной реакции.", 409)
+            raise ProviderRejected("The selected reaction is no longer on this message.", 409)
         # setMessageReactions is bot-only. Keep the first confirmed effect visible
         # if Telegram rejects or fails to confirm the second request.
         self._reaction(
@@ -1051,7 +1051,7 @@ class TelegramConnector(MessageUpdates, MessengerConnector):
 
     def _set_mute(self, location: str, seconds: int) -> None:
         if location == self.channel.identity:
-            raise ProviderRejected("Уведомления «Избранного» не изменяются.", 400)
+            raise ProviderRejected("You cannot change notifications for Saved Messages.", 400)
         settings = self._chat(location)["notification_settings"]
         request(
             self.channel,
@@ -1109,7 +1109,7 @@ class TelegramConnector(MessageUpdates, MessengerConnector):
         state = draft_state(self.channel.id, int(location), draft)
         if not state.editable or state.version != arguments["version"]:
             raise ProviderRejected(
-                "Черновик изменён или недоступен. Запросите его снова.", 409
+                "The draft has changed or is unavailable. Retrieve it again.", 409
             )
         return draft
 
@@ -1133,7 +1133,7 @@ class TelegramConnector(MessageUpdates, MessengerConnector):
 
     def create_draft(self, location: str, arguments: Fields) -> Fields:
         if self.get_draft(location, {}).exists:
-            raise ProviderRejected("В этом чате уже есть черновик.", 409)
+            raise ProviderRejected("This chat already has a draft.", 409)
         return self._save_draft(location, arguments)
 
     def update_draft(self, location: str, arguments: Fields) -> Fields:

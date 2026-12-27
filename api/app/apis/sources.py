@@ -30,9 +30,9 @@ async def connection_fields(request: Request) -> dict[str, str]:
     try:
         body = await request.json()
     except (ValueError, UnicodeError) as exc:
-        raise HubError("Требуется JSON-объект.") from exc
+        raise HubError("Expected a JSON object.") from exc
     if not isinstance(body, dict) or not all(isinstance(v, str) for v in body.values()):
-        raise HubError("Ожидаются именованные строковые параметры подключения.")
+        raise HubError("Expected named connection parameters with string values.")
     return body
 
 
@@ -91,10 +91,10 @@ async def challenge(request: Request, db: DB, identifier: UUID) -> Response:
     if request.method == "POST":
         submitted = await connection_fields(request)
         if submitted.get("status", source.status) != source.status:
-            raise HubError("Шаг входа изменился.", 409)
+            raise HubError("The sign-in step has changed.", 409)
         answer = submitted.get("answer")
         if not answer:
-            raise HubError("Введите ответ для продолжения подключения.")
+            raise HubError("Enter a response to continue connecting.")
     step = await run_in_threadpool(connector.challenge, answer)
     return JSONResponse(
         {
@@ -130,7 +130,7 @@ async def locations(request: Request, db: DB, identifier: UUID) -> Response:
     owner = await require_owner(request, db)
     source = await owned_source(db, owner.id, identifier)
     if source.status not in ("ready", "sync_gap"):
-        raise HubError("Подключение недоступно.", 404)
+        raise HubError("Connection unavailable.", 404)
     if request.method == "POST":
         selection = ObservationSelection.model_validate_json(await request.body())
         await observe(db, source, selection.location, selection.enabled)

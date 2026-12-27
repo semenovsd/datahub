@@ -1,34 +1,34 @@
 {% extends "base.html" %}
 
-{% block title %}{{ "Регистрация" if signup else "Вход" }} · Data Hub{% endblock %}
+{% block title %}{{ "Sign up" if signup else "Sign in" }} · DataHub{% endblock %}
 {% block notices %}{% endblock %}
 {% block content %}
 <article class="form-card">
-    <h1>{{ "Регистрация в Data Hub" if signup else "Вход в Data Hub" }}</h1>
+    <h1>{{ "Create your DataHub account" if signup else "Sign in to DataHub" }}</h1>
     {% if error %}<p class="notice warning" role="alert">{{ error }}</p>{% endif %}
     <form method="post" class="stack">
         {% include "_csrf.html" %}
         <label class="field">
-            Имя пользователя
+            Username
             <input name="username" value="{{ username }}" required autocomplete="username">
         </label>
         <label class="field">
-            Пароль
+            Password
             <input name="{{ 'password1' if signup else 'password' }}" type="password" required autocomplete="{{ 'new-password' if signup else 'current-password' }}">
-            {% if signup %}<small class="muted">Не менее 8 символов. Выберите пароль, который отличается от имени пользователя.</small>{% endif %}
+            {% if signup %}<small class="muted">Use at least 8 characters. Choose a password that differs from your username.</small>{% endif %}
         </label>
         {% if signup %}
             <label class="field">
-                Повторите пароль
+                Confirm password
                 <input type="password" name="password2" required autocomplete="new-password">
             </label>
         {% endif %}
-        <button class="full">{{ "Создать аккаунт" if signup else "Войти" }}</button>
+        <button class="full">{{ "Create account" if signup else "Sign in" }}</button>
     </form>
     {% if signup %}
-        <p class="muted">Уже есть аккаунт? <a href="/login/">Войти</a></p>
+        <p class="muted">Already have an account? <a href="/login/">Sign in</a></p>
     {% else %}
-        <p class="muted">Нет аккаунта? <a href="/signup/">Создать аккаунт</a></p>
+        <p class="muted">Need an account? <a href="/signup/">Create account</a></p>
     {% endif %}
 </article>
 {% endblock %}

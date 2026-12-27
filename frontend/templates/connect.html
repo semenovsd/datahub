@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 
-{% block title %}Подключение {{ provider }} · Data Hub{% endblock %}
+{% block title %}Connect {{ provider }} · DataHub{% endblock %}
 {% block content %}
 <article class="form-card">
-    <a class="breadcrumb" href="/">{{ icon('arrow-left') }} Источники</a>
+    <a class="breadcrumb" href="/">{{ icon('arrow-left') }} Sources</a>
     <header class="form-heading">
-        <h1>Подключить {{ 'Яндекс Почту' if provider == 'Яндекс Почта' else provider }}</h1>
-        <p class="muted">Выберите способ входа в аккаунт.</p>
+        <h1>Connect {{ provider }}</h1>
+        <p class="muted">Choose how to sign in.</p>
     </header>
     <div class="stack">
         {% for method in methods if method.available %}
@@ -15,7 +15,7 @@
                 {{ method.label }} {{ icon('arrow-right') }}
             </a>
         {% else %}
-            <p class="notice warning">Сейчас нет доступных способов входа.</p>
+            <p class="notice warning">No sign-in methods are available right now.</p>
         {% endfor %}
     </div>
 </article>

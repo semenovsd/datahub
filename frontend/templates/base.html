@@ -1,11 +1,11 @@
 {% from "_icons.html" import icon %}
 {% set path = request.url.path %}
 {% set navigation = [
-    ('/', 'Источники', 'sources'),
-    ('/integrations/', 'Агенты', 'agents'),
-    ('/access/', 'Доступ', 'shield'),
-    ('/subscriptions/', 'Подписки', 'bell'),
-    ('/activity/', 'Журнал', 'history')
+    ('/', 'Sources', 'sources'),
+    ('/integrations/', 'Agents', 'agents'),
+    ('/access/', 'Access', 'shield'),
+    ('/subscriptions/', 'Subscriptions', 'bell'),
+    ('/activity/', 'Activity', 'history')
 ] %}
 {% if path.endswith('/subscribe/') %}
     {% set current = '/subscriptions/' %}
@@ -15,11 +15,11 @@
     {% set current = path if path in ['/activity/', '/access/', '/subscriptions/'] else '/' %}
 {% endif %}
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}Data Hub{% endblock %}</title>
+    <title>{% block title %}DataHub{% endblock %}</title>
     <link rel="stylesheet" href="{{ assets['portal.css'] }}">
     <script defer src="{{ assets['portal.js'] }}"></script>
     {% block head %}{% endblock %}
@@ -27,9 +27,9 @@
 <body>
     <header class="topbar">
         <div class="container bar">
-            <a class="wordmark" href="/"><span class="brand-mark" aria-hidden="true">DH</span>Data Hub</a>
+            <a class="wordmark" href="/"><span class="brand-mark" aria-hidden="true">DH</span>DataHub</a>
             {% if user %}
-                <nav aria-label="Разделы кабинета">
+                <nav aria-label="Navigation">
                     {% for href, title, symbol in navigation %}
                         <a href="{{ href }}" {% if href == current %}aria-current="page"{% endif %}>{{ icon(symbol) }} {{ title }}</a>
                     {% endfor %}
@@ -39,7 +39,7 @@
                     <span class="owner-name">{{ user.username }}</span>
                     <form method="post" action="/logout/">
                         {% include "_csrf.html" %}
-                        <button class="icon-button" aria-label="Выйти" title="Выйти">{{ icon('logout') }}</button>
+                        <button class="icon-button" aria-label="Sign out" title="Sign out">{{ icon('logout') }}</button>
                     </form>
                 </div>
             {% endif %}

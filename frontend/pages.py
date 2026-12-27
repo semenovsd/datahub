@@ -12,19 +12,19 @@ from api.app.interfaces.sources.registry import CONNECTORS
 ROOT = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=ROOT / "templates")
 MAIL_FOLDERS = {
-    "INBOX": "Входящие",
-    "SENT": "Отправленные",
-    "DRAFT": "Черновики",
-    "STARRED": "Помеченные",
-    "IMPORTANT": "Важные",
-    "TRASH": "Корзина",
-    "SPAM": "Спам",
-    "UNREAD": "Непрочитанные",
-    "CATEGORY_SOCIAL": "Соцсети",
-    "CATEGORY_PROMOTIONS": "Промоакции",
-    "CATEGORY_PERSONAL": "Личные",
-    "CATEGORY_UPDATES": "Оповещения",
-    "CATEGORY_FORUMS": "Форумы",
+    "INBOX": "Inbox",
+    "SENT": "Sent",
+    "DRAFT": "Drafts",
+    "STARRED": "Starred",
+    "IMPORTANT": "Important",
+    "TRASH": "Trash",
+    "SPAM": "Spam",
+    "UNREAD": "Unread",
+    "CATEGORY_SOCIAL": "Social",
+    "CATEGORY_PROMOTIONS": "Promotions",
+    "CATEGORY_PERSONAL": "Personal",
+    "CATEGORY_UPDATES": "Updates",
+    "CATEGORY_FORUMS": "Forums",
 }
 
 

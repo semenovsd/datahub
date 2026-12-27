@@ -94,7 +94,7 @@ async def replace_policy(
         raise Unavailable()
     if consumer.revision != expected_revision:
         raise HubError(
-            "Права потребителя изменились. Обновите страницу перед сохранением.",
+            "Consumer permissions have changed. Refresh the page before saving.",
             409,
         )
     exclusions = draft.exclusions.model_dump(mode="json")

@@ -50,11 +50,11 @@ class Message:
 def addresses(values: list[str]) -> list[str]:
     for addr in values:
         if any(c in addr for c in "\r\n"):
-            raise HubError("Недопустимый адрес почты.")
+            raise HubError("Invalid email address.")
         try:
             validate_email(addr, check_deliverability=False)
         except EmailNotValidError as exc:
             raise HubError(
-                "Требуется полный адрес почты без отображаемого имени."
+                "Enter a full email address without a display name."
             ) from exc
     return values

@@ -74,16 +74,16 @@ class PrivateSenderPeriod(Input):
     """Half-open interval in the caller's time zone."""
 
     since: AwareDatetime = Field(
-        description="Начало периода включительно, с часовым поясом"
+        description="Inclusive start time with time zone"
     )
     before: AwareDatetime = Field(
-        description="Конец периода исключительно, с часовым поясом"
+        description="Exclusive end time with time zone"
     )
 
     @model_validator(mode="after")
     def ordered_dates(self) -> Self:
         if self.since >= self.before:
-            raise ValueError("Начало периода должно предшествовать его окончанию.")
+            raise ValueError("The start time must precede the end time.")
         return self
 
 
@@ -113,7 +113,7 @@ class MuteChat(Input):
         ge=1,
         le=2**31 - 1,
         strict=True,
-        description="Срок в секундах, свыше 366 дней означает бессрочное отключение.",
+        description="Duration in seconds. A value over 366 days mutes notifications indefinitely.",
     )
 
 
@@ -124,7 +124,7 @@ class TelegramText(Input):
 class DraftVersion(Input):
     version: str = Field(
         pattern="^[a-f0-9]{64}$",
-        description="Версия из telegram.draft.get или последнего сохранения в этом чате.",
+        description="Version from telegram.draft.get or the most recent save in this chat.",
     )
 
 
@@ -145,7 +145,7 @@ class ReplaceReaction(Reaction):
     @model_validator(mode="after")
     def different_reactions(self) -> Self:
         if self.old_emoji == self.emoji:
-            raise ValueError("Укажите другую реакцию.")
+            raise ValueError("Specify a different reaction.")
         return self
 
 
@@ -157,15 +157,15 @@ class TelegramUpload(Input):
     file_base64: str = Field(
         min_length=4,
         max_length=4 * ((CHAT_FILE_LIMIT + 2) // 3),
-        description="Один файл до 1 МиБ в Base64. Для голосового сообщения нужен OGG/Opus, MP3 или M4A.",
+        description="One Base64-encoded file up to 1 MiB. Voice messages require OGG/Opus, MP3 or M4A.",
     )
-    text: str = Field(default="", max_length=1024, description="Подпись")
+    text: str = Field(default="", max_length=1024, description="Caption")
     duration: int = Field(
         default=0,
         ge=0,
         le=2**31 - 1,
         strict=True,
-        description="Длительность медиа в секундах",
+        description="Media duration in seconds",
     )
     width: int = Field(default=0, ge=0, le=10000, strict=True)
     height: int = Field(default=0, ge=0, le=10000, strict=True)
@@ -174,14 +174,14 @@ class TelegramUpload(Input):
     def validate_media(self) -> Self:
         validate_upload(self.filename, self.file_base64)
         if self.kind not in {"video", "audio", "voice_note"} and self.duration:
-            raise ValueError("Для этого типа файла не нужна длительность.")
+            raise ValueError("This file type does not accept a duration.")
         if self.kind not in {"photo", "video"} and (self.width or self.height):
-            raise ValueError("Для этого типа файла не нужны размеры изображения.")
+            raise ValueError("This file type does not accept image dimensions.")
         if bool(self.width) != bool(self.height):
-            raise ValueError("Укажите ширину и высоту вместе.")
+            raise ValueError("Specify both width and height.")
         if self.kind == "photo" and (
             self.width + self.height > 10000
             or max(self.width, self.height) > 20 * min(self.width, self.height)
         ):
-            raise ValueError("Недопустимые размеры фото.")
+            raise ValueError("Invalid photo dimensions.")
         return self

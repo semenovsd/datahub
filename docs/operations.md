@@ -1,22 +1,22 @@
-# Установка и эксплуатация Data Hub
+# Operating DataHub
 
-[Локальный запуск](../README.md#локальный-запуск) · [Аккаунты](connectors.md#настройка-источников) · [Сервисы и потоки данных](architecture.md#сервисы-и-потоки-данных) · [Диагностика](#диагностика)
+[Local installation](installation.md) · [Providers](connectors.md) · [Architecture](architecture.md) · [Troubleshooting](#troubleshooting)
 
-Все команды выполняются из корня репозитория. Установка использует [Docker Compose](../compose.yaml). Подготовьте отдельный `.env` для каждой установки. Скрипт [local_config.py](../deploy/local_config.py) создаёт файл в режиме исключительного создания. Если он уже есть, используйте существующие секреты.
+Run commands from the [Compose project](../compose.yaml) root. Use one `.env` per installation. [local_config.py](../deploy/local_config.py) creates the file exclusively and preserves existing secrets.
 
-## Выбор режима
+## Choose a deployment
 
-| Где находится клиент | Как подключиться |
+| Client | Connection |
 | --- | --- |
-| На том же компьютере | Локальный режим. Кабинет доступен через `http://localhost:8780`, MCP через `http://localhost:8780/mcp`. |
-| На другом сервере или в облаке | Обеспечьте клиенту сетевой путь к HTTPS-домену Data Hub. Адрес `localhost` указывает на сам клиент. |
-| Принимает события в фоне | Подготовьте доступный **из Data Hub** HTTPS-обработчик. Для периодической проверки ящика по запросу он не нужен. |
+| On the same computer | Dashboard at `http://localhost:8780` and MCP at `http://localhost:8780/mcp`. |
+| On a separate server or in the cloud | Use a reachable HTTPS domain. A client resolves localhost to its own machine. |
+| Receiving background events | Provide an HTTPS handler reachable from DataHub. On-demand reads work without a handler. |
 
-Генератор устанавливает `TLS_MODE=local`, `PUBLIC_URL=http://localhost:8780` и привязку HTTP к `127.0.0.1:8780`. В этом режиме nginx обслуживает только HTTP. Для смены порта согласуйте `PUBLIC_URL`, `HTTP_BIND` и адреса возврата. Хаб проверяет Host и Origin относительно настроенного адреса.
+The generator sets `TLS_MODE=local`, `PUBLIC_URL=http://localhost:8780` and `HTTP_BIND=127.0.0.1:8780`. Local nginx serves HTTP only. When changing ports, update the public URL, binding and callbacks together. Host and Origin validation uses the configured origin.
 
-## Развёртывание с публичным HTTPS
+## Public HTTPS
 
-Для новой установки запустите `python3 deploy/local_config.py` один раз и замените локальные параметры в `.env` до первого старта. Укажите свой домен и контактный адрес вместо примера. Сохраните сгенерированные ключи и пароли.
+For a fresh deployment, run `python3 deploy/local_config.py` once. Replace the following settings in `.env` before startup. Keep the generated credentials and use your own domain and contact address.
 
 ```dotenv
 PUBLIC_URL=https://hub.example.org
@@ -28,33 +28,33 @@ HTTP_BIND=0.0.0.0:80
 HTTPS_BIND=0.0.0.0:443
 ```
 
-1. Направьте DNS домена на сервер и обеспечьте доступность портов 80 и 443. Для удалённого режима `PUBLIC_URL` должен иметь вид `https://домен` без пути и явного порта.
-2. Обновите [адреса возврата провайдеров](connectors.md#настройка-источников), ресурс OAuth потребителей и URL хостов. В переменной `DATAHUB_URL` клиента для вложений укажите тот же адрес установки.
-3. Выполните `docker compose up -d --build --wait`. При первом выпуске nginx принимает запросы проверки HTTP-01. Для остальных запросов возможен 503 до появления сертификата.
-4. В [скрипте Certbot](../certbot/entrypoint.sh) выпуск и продление выполняются через `certonly --webroot --keep-until-expiring`. После успеха повторная проверка запланирована через 12 часов, после ошибки через 5 минут. [nginx](../nginx/entrypoint.sh) проверяет смену версии каждые 15 секунд и перечитывает проверенную конфигурацию.
+1. Point DNS at the server. Open ports 80 and 443. Use an HTTPS origin with no path or explicit port for `PUBLIC_URL`.
+2. Update [provider callbacks](connectors.md#connect-accounts), client OAuth resources and host URLs. Use the same origin for the download client’s `DATAHUB_URL`.
+3. Run `docker compose up -d --build --wait`. During initial issuance, nginx serves the HTTP-01 challenge. Other requests may return 503 until the certificate arrives.
+4. The [Certbot entrypoint](../certbot/entrypoint.sh) uses `certonly --webroot --keep-until-expiring`. It checks again after 12 hours on success or five minutes on failure. [nginx](../nginx/entrypoint.sh) checks for new certificate versions every 15 seconds, validates its configuration and reloads it.
 
-## Настройки и данные
+## Configuration and data
 
-| Параметр или том | Назначение |
+| Setting or volume | Purpose |
 | --- | --- |
-| `CHANNEL_KEY` | Ключ шифрования реквизитов источников, секретов подписок, аргументов команд и служебных данных. Потеря ключа нарушит чтение зашифрованных записей. |
-| `DJANGO_SECRET_KEY` | Секрет Django и проверки сессий. |
-| `POSTGRES_PASSWORD`, `BROKER_PASSWORD` | Учётные данные внутренних сервисов. Изменение `.env` само по себе не меняет пароли в уже созданном хранилище. |
-| Настройки почты и Telegram | [Параметры провайдеров](connectors.md#настройка-источников) и [допуск чатов](connectors.md#доступ-к-чатам-telegram). |
-| `PRIVATE_WEBHOOK_ADDRESSES` | Необязательный JSON-объект, сопоставляющий точный HTTPS URL доверенного получателя с фиксированным IP. По умолчанию разрешены публичные адреса. Используется порт 443 с проверкой сертификата, без перехода по редиректам. |
-| `postgres_data`, `queue` | Долговременные записи PostgreSQL и состояние RabbitMQ. |
-| `tdlib` | Каталоги сеансов Telegram и кэш файлов. Для восстановления действующих сеансов нужны согласованные данные подключения и этот том. |
-| `whatsapp_data` | Секреты связанных устройств и синхронизированная переписка по подключениям. Только сервис WhatsApp монтирует этот том. Защитите диск и резервные копии, история в SQLite не зашифрована ключом `CHANNEL_KEY`. |
-| `whatsapp_rpc` | Внутренний сокет для вызовов из Data Hub. Не переносите его в резервные копии. |
-| `acme`, `tls`, `webroot`, `static` | Состояние Certbot, опубликованные сертификаты с ключами, файлы проверки домена и статика Django. |
+| `CHANNEL_KEY` | Encrypts source credentials, subscription secrets, command arguments and internal data. Losing it makes encrypted records unreadable. |
+| `DJANGO_SECRET_KEY` | Django signing and session checks. |
+| `POSTGRES_PASSWORD`, `BROKER_PASSWORD` | Internal credentials. Editing `.env` alone does not rotate passwords in initialized stores. |
+| Mail and Telegram | See [provider settings](connectors.md#connect-accounts) and [approved chats](connectors.md#telegram-chat-access). |
+| `PRIVATE_WEBHOOK_ADDRESSES` | Optional JSON object mapping an exact trusted HTTPS URL to a fixed IP. Defaults to public addresses. Uses port 443 and verifies the certificate without following redirects. |
+| `postgres_data`, `queue` | Durable PostgreSQL records and RabbitMQ state. |
+| `tdlib` | Telegram sessions and file cache. Restoring a session requires matching connection data and this volume. |
+| `whatsapp_data` | Linked device secrets and synced history per connection. Only WhatsApp mounts it. Protect the disk and backups. `CHANNEL_KEY` does not encrypt the SQLite history. |
+| `whatsapp_rpc` | Local service socket. Exclude it from backups. |
+| `acme`, `tls`, `webroot`, `static` | Certbot state, certificates and keys, challenge files and Django static assets. |
 
-Сервисный токен приложения храните у клиента. `DATAHUB_TOKEN` предназначен для [программы скачивания](../deploy/download_attachment.py). Установка его в окружении контейнера API не подключает хост агента.
+Keep service tokens on the client. `DATAHUB_TOKEN` belongs to the [download client](../deploy/download_attachment.py). An API container environment variable cannot configure an agent host.
 
-Для WhatsApp дополнительных параметров в `.env` нет. Сборка `docker compose -f compose.yaml build whatsapp api worker observer scheduler frontend` не запускает сервисы. При штатном развёртывании поднимите и `whatsapp`. Сохранённый сеанс открывается по первому обращению к подключению. Один и тот же том устройств должен обслуживать только один процесс whatsmeow.
+WhatsApp needs no extra settings. `docker compose -f compose.yaml build whatsapp api worker observer scheduler frontend` builds images only. Start `whatsapp` with the full stack. The first request opens the persisted session. Only one whatsmeow process may own a device volume at a time.
 
-## Обновление
+## Upgrade
 
-Перед обновлением с миграциями сохраните согласованную резервную копию. Используйте проверенную версию кода и сохраните `.env` установки. Для изменения настроек без обновления образов достаточно `docker compose up -d`. После изменения кода выполните полную пересборку зависимых сервисов.
+Make a consistent backup before schema changes. Preserve `.env`. Apply configuration changes with `docker compose up -d`. Rebuild after code changes.
 
 ```sh
 docker compose up -d --build --wait
@@ -62,11 +62,11 @@ docker compose ps
 docker compose logs --since 10m --tail 100 backend api frontend observer worker scheduler nginx
 ```
 
-Статус контейнеров показывает готовность процессов. Для функциональной приёмки нужен [полный пользовательский сценарий](#функциональная-приёмка). Команда `docker compose stop` останавливает сервисы с сохранением томов. При штатном обновлении не удаляйте тома.
+Container status reports process readiness. Use the [complete workflow](#functional-acceptance) for functional acceptance. `docker compose stop` preserves the volumes. Keep them during upgrades.
 
-### Изменение схемы
+### Schema changes
 
-Модели [Django](../backend) определяют схему, SQLAlchemy использует сгенерированный файл. На отдельной установке разработки с доступными зависимостями создайте миграцию, примените её при старте `backend` и обновите отображение таблиц.
+[Django models](../backend) define the schema. SQLAlchemy reads the [generated mapping](../api/app/models/db/generated.py). In a separate development installation, create the migration, apply it on backend startup and regenerate the mapping.
 
 ```sh
 docker compose run --rm --build --user "$(id -u):$(id -g)" -v "$PWD/backend:/app/backend" backend python -m backend.manage makemigrations
@@ -75,55 +75,55 @@ docker compose up -d --build --wait backend
 ./backend/tools/schema.sh --check
 ```
 
-Проверьте изменение и включите миграцию вместе с `api/app/models/db/generated.py` в один коммит. Затем пересоберите сервисы, зависящие от моделей.
+Review and commit the migration together with `api/app/models/db/generated.py`. Rebuild affected services. Compare migrations and generated classes with a fresh database schema.
 
-## Расписание и сроки хранения
+## Schedule and retention
 
-[Celery Beat](../scheduler/beat.py) ставит задания в очередь, [воркер](../worker/tasks.py) выполняет их. Интервалы ниже определяют частоту планирования. Задержка у провайдера и очередь влияют на фактическое время.
+[Celery Beat](../scheduler/beat.py) queues work for the [worker](../worker/tasks.py). Provider delays and queue time affect actual delivery.
 
-| Период | Задание |
+| Interval | Work |
 | --- | --- |
-| 5 секунд | Постановка ожидающих команд и доставок в очередь, обработка зависших состояний. |
-| 45 секунд | Сверка активных областей наблюдения и подписок. |
-| 1 час | Обслуживание подписок провайдера на изменения Gmail. |
-| 24 часа | Очистка старых событий и аудита, истёкших секретов подписок и аргументов просроченных команд. |
+| 5 seconds | Queue pending commands and deliveries. Recover stalled work. |
+| 45 seconds | Reconcile monitored locations and subscriptions. |
+| 1 hour | Maintain Gmail watches. |
+| 24 hours | Remove old events and audit entries, expired subscription secrets and stale command arguments. |
 
-Ежедневная задача удаляет аудит и события старше 30 дней, вместе с событиями удаляются связанные доставки. Команды, ожидающие более суток в `pending` или `queued`, переводятся в `expired` с очисткой аргументов. Срок подписки потребителя составляет семь дней. Продлевайте её до `refreshBefore`.
+Daily cleanup removes audit entries and events older than 30 days, including associated deliveries. Commands in `pending` or `queued` for more than a day expire and lose their arguments. Renew seven-day subscriptions before `refreshBefore`.
 
-## Резервные копии и восстановление
+## Backup and recovery
 
-Защищайте резервные копии PostgreSQL, сеансов TDLib и настроек установки. Копию ключа расшифровки храните отдельно от базы. После отката на старую копию в ней могут снова присутствовать отозванные права и команды, которые уже успели выполниться.
+Protect PostgreSQL, TDLib, WhatsApp and configuration backups. Keep a copy of the decryption key separately. An old snapshot can restore revoked grants and commands already executed.
 
-Восстанавливайте данные в изолированной установке. Оставьте клиентские сервисы, наблюдатель, воркеры и планировщик остановленными. Не подключайте старую очередь к действующим исполнителям. Сначала восстановите PostgreSQL и секреты той же установки. Для старой копии выполните [карантин](../backend/operations/management/commands/quarantine_restore.py) до открытия сетевого доступа.
+Restore in isolation. Keep client services, the observer, workers and scheduler stopped. Keep old queues away from live workers. First restore PostgreSQL and the matching secrets. For an older snapshot, run [quarantine](../backend/operations/management/commands/quarantine_restore.py) before allowing network access.
 
 ```sh
 docker compose run --rm --no-deps backend python -m backend.manage quarantine_restore --revoke-restored-grants
 ```
 
-Команда **отключает восстановленных потребителей**, удаляет выданные учётные данные OAuth, закрывает подписки и отменяет ожидающие доставки. Команды в ожидании получают `denied`, выполнявшиеся — `outcome_unknown`. Это отдельный шаг аварийного восстановления. Затем запустите сервисы, проверьте аккаунты, заново выдайте доступ и создайте нужные подписки. Сверьте неоднозначные отправки у источника.
+**This disaster recovery command disables restored consumers**, deletes issued OAuth credentials, closes subscriptions and cancels pending deliveries. Waiting commands become `denied`. Executing commands become `outcome_unknown`. Start services, verify accounts, issue new access and recreate subscriptions. Check uncertain sends at the source.
 
-## Диагностика
+## Troubleshooting
 
-| Симптом | Что проверить |
+| Symptom | What to check |
 | --- | --- |
-| WhatsApp недоступен | Проверьте сервис `whatsapp`, общий сокет и «Связанные устройства» на телефоне. При завершении сеанса удалите подключение и привяжите новое. При сбое очистки worker повторяет её в цикле сбора. Если выход не подтверждён, завершите сеанс на телефоне. |
-| Кабинет открывается, а агент не видит источник | Активность потребителя, статус подключения, правила именно этой пары. Для Telegram сверьте оба списка допуска и типы ID. |
-| 401 на скачивании при рабочем MCP | Для `/v1` требуется сервисный токен. Хост с одним OAuth может получать файл порциями через `messages_get`. |
-| 404 при чтении по ссылке | Проверьте актуальность объекта, подключения и права `messages_get`. Закрытая цель и отсутствующая запись могут давать одинаковый ответ. |
-| Курсор отклонён, конфликт версии | Обновите политику перед сохранением или начните поиск с первой страницы. Конфликт `request_key` означает, что тот же ключ уже привязан к другим аргументам. |
-| 413 или обрезка вывода | Для большого письма действует порог 40 МиБ. Если лимит страницы не вмещает одну запись, запросите отдельные поля или увеличьте `max_bytes`. Если обрезает сам хост, уменьшите бюджет и повторите ту же страницу. |
-| 502, 503 или 504 при чтении файла | Проверьте источник, доступность `observer` для Telegram и свободное место во временном каталоге API. nginx ожидает данные от upstream до 180 секунд между чтениями. Хаб готовит файл до отправки заголовков. |
-| Команда надолго осталась в ожидании | Сверьте `commands_get`, состояние `scheduler`, `worker` и `rabbitmq`. При `outcome_unknown` не отправляйте её ещё раз автоматически. |
-| Нет уведомлений | Проверьте право `message.received`, конкретную область, срок подписки, проверочный ответ и журнал «Последние операции». При `sync_gap` уточните историю поиском по периоду. |
+| WhatsApp unavailable | Check `whatsapp`, its shared socket and Linked devices on the phone. Create a new connection after logout. The worker retries cleanup during collection. End any remaining session on the phone. |
+| Dashboard works but the agent cannot see a source | Check the consumer, connection and permissions for that pair. For Telegram check both approval lists and identifier types. |
+| Download returns 401 while MCP works | Use a service token for `/v1`. OAuth-only clients can retrieve chunks through `messages_get`. |
+| Reference returns 404 | Verify the object, connection and `messages_get` grant. A missing record and an inaccessible target may look identical. |
+| Cursor or revision conflict | Refresh the policy before saving or restart search on the first page. A `request_key` conflict means different arguments used that key. |
+| 413 or truncated output | Mail has a 40 MiB read limit. Request fewer fields or raise `max_bytes` for an oversized record. If the client truncates output, reduce the budget and repeat the page. |
+| Download returns 502, 503 or 504 | Check the provider, Telegram observer and API temporary storage. nginx waits up to 180 seconds between upstream reads. DataHub prepares the file before sending headers. |
+| Command stays pending | Inspect `commands_get` and the `scheduler`, `worker` and `rabbitmq` services. Never automatically repeat an `outcome_unknown` action. |
+| No notifications | Verify `message.received`, scope, expiry, callback challenge and Activity. After `sync_gap` search the missing period directly. |
 
-## Функциональная приёмка
+## Functional acceptance
 
-Для проверки всей установки используйте выделенные реальные аккаунты или полностью подготовленные данные в действующих сервисах. Пройдите путь от регистрации владельца и подключения источников до работы клиента с выданными правами.
+Use dedicated real accounts or fully generated data in live services. Start at owner registration, connect the sources and use actual clients with the permissions granted.
 
-1. Настройте двух потребителей с разными правами на один источник. Сопоставьте полученные каталоги, результаты поиска, запреты и полное чтение по ссылке с известной перепиской.
-2. Пройдите все страницы списка и содержимого, скачайте вложения через хост и сравните размер и SHA-256 с оригиналами. Проверьте обрезку на стороне клиента и продолжение с последней целой страницы.
-3. На согласованных получателях выполните отправку и ответ, проверьте квитанции, фактический результат и отсутствие дублей при повторном предъявлении ключа.
-4. На специально созданных письмах пройдите создание, постраничное чтение, редактирование и отправку черновика с файлом. Проверьте устаревшую версию, пересылку между согласованными адресами, фактические байты вложения, флаги и оба статуса прочтения. В пакет передавайте только проверенные ссылки одного ящика. Сверьте `outcomes` и статусы после записи. Удалите отдельный тестовый черновик.
-5. В выделенном чате без пользовательского черновика проверьте создание, изменение, отправку и очистку черновика, редактирование и пересылку собственного сообщения, получение файла и возврат ручной отметки в исходное состояние. Отзовите временные права и сравните итоговый каталог с исходным.
-6. Оформите подписку, получите новое сообщение через реального провайдера, сверьте подпись и прочитайте сообщение по ссылке. Отзовите доступ и подтвердите, что второй потребитель продолжает работать в своих пределах.
-7. При проверке публичной установки пройдите этот же сценарий через реальный домен с TLS и зарегистрированными адресами возврата. Отдельно зафиксируйте этапы, для которых не было нужного окружения.
+1. Give two consumers different rights on one source. Compare catalogs, search, exclusions and complete reads with known messages.
+2. Traverse all list and content pages. Download files through the host, compare size and SHA-256, and handle host truncation by resuming from the last intact page.
+3. With approved recipients, send and reply. Check receipts and provider state. Replay a key and verify there are no duplicates.
+4. Use dedicated messages to create, page through, edit and send a draft with an attachment. Cover stale revisions, authorized forwarding, actual file bytes, flags and both read states. For a batch, use verified references from a single mailbox. Compare `outcomes` with actual state. Delete a separate disposable draft.
+5. In a dedicated chat without an existing draft, create, edit, send and clear drafts. Edit and forward your own message, retrieve a file and restore its manual status. Revoke temporary grants and compare catalogs before and after.
+6. Subscribe, receive a real provider event, verify its signature and read the referenced message. Revoke access and confirm the second consumer retains only its own rights.
+7. For public deployments repeat the workflow through the real TLS domain with registered callbacks. Document every step that lacked a suitable environment.

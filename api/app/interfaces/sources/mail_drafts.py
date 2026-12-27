@@ -51,7 +51,7 @@ def replace_draft_body(mail: EmailMessage, arguments: Fields) -> None:
             for part in mail.walk()
         ):
             raise ProviderRejected(
-                "Нельзя заменить вложенные файлы без изменения тела письма.", 409
+                "To replace attachments, supply the email body as well.", 409
             )
         attach_uploads(mail, arguments)
         return
@@ -121,7 +121,7 @@ class MailDrafts(ABC):
             raise Unavailable()
         raw = self.draft_bytes(location, native)
         if hashlib.sha256(raw).hexdigest() != ref.get("version"):
-            raise ProviderRejected("Черновик изменился. Запросите его заново.", 409)
+            raise ProviderRejected("The draft has changed. Retrieve it again.", 409)
         return native, raw
 
     def list_drafts(self, location: str, arguments: Fields) -> Fields:

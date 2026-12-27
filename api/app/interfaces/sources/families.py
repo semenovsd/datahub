@@ -67,7 +67,7 @@ from api.app.services.security import random_token, seal, unseal
 
 SEARCH = Action(
     "messages_search",
-    "Поиск сообщений",
+    "Search messages",
     Search,
     "search",
     "messages_search",
@@ -76,7 +76,7 @@ SEARCH = Action(
 )
 READ = Action(
     "messages_get",
-    "Прочитать сообщение",
+    "Read a message",
     GetMessage,
     "get",
     "messages_get",
@@ -85,7 +85,7 @@ READ = Action(
 )
 REPLY = Action(
     "messages_reply",
-    "Ответить на сообщение",
+    "Reply to a message",
     Reply,
     "reply",
     "messages_reply",
@@ -95,7 +95,7 @@ REPLY = Action(
 )
 TRASH = Action(
     "messages_trash",
-    "Переместить письмо в корзину",
+    "Move an email to Trash",
     Trash,
     "trash",
     "messages_trash",
@@ -104,7 +104,7 @@ TRASH = Action(
 )
 SEND_MAIL = Action(
     "mail_send",
-    "Отправить письмо",
+    "Send an email",
     SendMail,
     "send_mail",
     "mail_send",
@@ -114,7 +114,7 @@ SEND_MAIL = Action(
 )
 SEND_CHAT = Action(
     "chat_send",
-    "Отправить текст или документ по chat_ref. В Telegram можно указать username или chat_id",
+    "Send text or a document using chat_ref. Telegram also accepts username or chat_id",
     SendChat,
     "send_chat",
     "chat_send",
@@ -187,9 +187,9 @@ class MessageConnector(Connector):
             if outcomes is not None:
                 status = outcomes.get(message.native)
                 if status == "rejected":
-                    raise ProviderRejected("Провайдер отклонил изменение письма.", 409)
+                    raise ProviderRejected("The provider rejected the email change.", 409)
                 if status != "accepted":
-                    raise HubError("Провайдер не подтвердил изменение письма.", 502)
+                    raise HubError("The provider did not confirm the email change.", 502)
             return None
         return getattr(self, action.method)(location, message, arguments)
 
@@ -220,7 +220,7 @@ class MessageUpdates(Observable):
             raise Unavailable() from exc
         if page.watermark is None:
             raise HubError(
-                f"{self.label}: отсутствует начальная позиция для {location}.", 502
+                f"{self.label} has no starting cursor for {location}.", 502
             )
         return page.cursor, page.watermark
 
@@ -267,7 +267,7 @@ class MailChange(Action):
 
 SEND_FILES = Action(
     "mail.message.send",
-    "Отправить письмо с вложениями",
+    "Send an email with attachments",
     Compose,
     "send_mail",
     "actions_submit",
@@ -277,7 +277,7 @@ SEND_FILES = Action(
 )
 REPLY_FILES = Action(
     "mail.message.reply",
-    "Ответить с вложениями",
+    "Reply with attachments",
     MailReply,
     "reply",
     "actions_submit",
@@ -287,7 +287,7 @@ REPLY_FILES = Action(
 )
 REPLY_ALL = Action(
     "mail.message.reply_all",
-    "Ответить всем",
+    "Reply all",
     MailReply,
     "reply_all",
     "actions_submit",
@@ -298,7 +298,7 @@ REPLY_ALL = Action(
 )
 FORWARD_MAIL = Action(
     "mail.message.forward",
-    "Переслать письмо",
+    "Forward an email",
     MailForward,
     "forward",
     "actions_submit",
@@ -309,7 +309,7 @@ FORWARD_MAIL = Action(
 )
 DRAFT_CREATE = Action(
     "mail.draft.create",
-    "Создать черновик",
+    "Create a draft",
     DraftContent,
     "save_draft",
     "actions_submit",
@@ -319,7 +319,7 @@ DRAFT_CREATE = Action(
 )
 DRAFT_UPDATE = Action(
     "mail.draft.update",
-    "Изменить черновик",
+    "Edit a draft",
     DraftUpdate,
     "save_draft",
     "actions_submit",
@@ -329,7 +329,7 @@ DRAFT_UPDATE = Action(
 )
 DRAFT_SEND = Action(
     "mail.draft.send",
-    "Отправить черновик",
+    "Send a draft",
     DraftTarget,
     "send_draft",
     "actions_submit",
@@ -343,7 +343,7 @@ DRAFT_ACTIONS = (
     DRAFT_SEND,
     Action(
         "mail.draft.list",
-        "Список черновиков",
+        "List drafts",
         DraftQuery,
         "list_drafts",
         "actions_read",
@@ -354,7 +354,7 @@ DRAFT_ACTIONS = (
     ),
     Action(
         "mail.draft.get",
-        "Получить черновик",
+        "Get a draft",
         DraftRead,
         "get_draft",
         "actions_read",
@@ -364,7 +364,7 @@ DRAFT_ACTIONS = (
     ),
     Action(
         "mail.draft.delete",
-        "Удалить черновик",
+        "Delete a draft",
         DraftTarget,
         "delete_draft",
         "actions_submit",
@@ -386,19 +386,19 @@ class WritableMailConnector(MailDrafts, MailConnector):
         REPLY_FILES,
         REPLY_ALL,
         FORWARD_MAIL,
-        MailChange("mark_read", "Отметить прочитанным"),
-        MailChange("mark_unread", "Отметить непрочитанным"),
-        MailChange("flag", "Установить флаг"),
-        MailChange("unflag", "Снять флаг"),
-        MailChange("move", "Переместить письмо", Destination),
-        MailChange("copy", "Скопировать письмо", Destination),
-        MailChange("archive", "Архивировать письмо"),
-        MailChange("restore", "Восстановить из корзины"),
-        MailChange("spam", "Переместить в спам"),
-        MailChange("not_spam", "Вернуть из спама"),
+        MailChange("mark_read", "Mark as read"),
+        MailChange("mark_unread", "Mark as unread"),
+        MailChange("flag", "Flag an email"),
+        MailChange("unflag", "Remove a flag"),
+        MailChange("move", "Move an email", Destination),
+        MailChange("copy", "Copy an email", Destination),
+        MailChange("archive", "Archive an email"),
+        MailChange("restore", "Restore from Trash"),
+        MailChange("spam", "Move to Spam"),
+        MailChange("not_spam", "Mark as not spam"),
         Action(
             "mail.folder.create",
-            "Создать папку или метку",
+            "Create a folder or label",
             FolderName,
             "create_folder",
             "actions_submit",
@@ -407,7 +407,7 @@ class WritableMailConnector(MailDrafts, MailConnector):
         ),
         Action(
             "mail.folder.rename",
-            "Переименовать папку или метку",
+            "Rename a folder or label",
             FolderName,
             "rename_folder",
             "actions_submit",
@@ -416,7 +416,7 @@ class WritableMailConnector(MailDrafts, MailConnector):
         ),
         Action(
             "mail.folder.delete",
-            "Удалить папку или метку",
+            "Delete a folder or label",
             Input,
             "delete_folder",
             "actions_submit",
@@ -561,7 +561,7 @@ class OAuthMailConnector(WritableMailConnector):
     oauth: ClassVar[source_oauth.MailOAuth]
     methods = (
         ConnectionMethod(
-            "oauth", "Войти у провайдера", ConnectionFields, redirect=True
+            "oauth", "Sign in with your provider", ConnectionFields, redirect=True
         ),
     )
 
@@ -604,7 +604,7 @@ class OAuthMailConnector(WritableMailConnector):
             return ""
         refresh = unseal(self.channel.credentials).get("refresh_token")
         if not isinstance(refresh, str) or not refresh:
-            return f"Удалите пароль приложения в настройках {self.label}."
+            return f"Remove the app password in your {self.label} settings."
         return self.oauth.revoke(refresh)
 
 
@@ -613,7 +613,7 @@ def messenger_actions(provider: str, status: type[BaseModel]) -> tuple[Action, .
     return (
         Action(
             f"{provider}.message.forward",
-            "Переслать сообщение",
+            "Forward a message",
             Forward,
             "forward",
             "actions_submit",
@@ -624,7 +624,7 @@ def messenger_actions(provider: str, status: type[BaseModel]) -> tuple[Action, .
         ),
         Action(
             f"{provider}.reaction.add",
-            "Поставить реакцию",
+            "Add a reaction",
             Reaction,
             "react",
             "actions_submit",
@@ -634,7 +634,7 @@ def messenger_actions(provider: str, status: type[BaseModel]) -> tuple[Action, .
         ),
         Action(
             f"{provider}.message.read_until",
-            "Отметить историю прочитанной до сообщения включительно",
+            "Mark history as read up to and including this message",
             Input,
             "read_until",
             "actions_submit",
@@ -643,7 +643,7 @@ def messenger_actions(provider: str, status: type[BaseModel]) -> tuple[Action, .
         ),
         Action(
             f"{provider}.chat.status",
-            "Узнать состояние чата и число непрочитанных",
+            "Get chat status and unread count",
             Input,
             "chat_status",
             "actions_read",
@@ -652,7 +652,7 @@ def messenger_actions(provider: str, status: type[BaseModel]) -> tuple[Action, .
         ),
         Action(
             f"{provider}.chat.mark_unread",
-            "Поставить чату метку «Не прочитано»",
+            "Mark chat as unread",
             Input,
             "mark_unread",
             "actions_submit",
@@ -661,7 +661,7 @@ def messenger_actions(provider: str, status: type[BaseModel]) -> tuple[Action, .
         ),
         Action(
             f"{provider}.chat.clear_unread_mark",
-            "Убрать ручную метку «Не прочитано»",
+            "Clear the manual unread mark",
             Input,
             "clear_unread_mark",
             "actions_submit",
@@ -685,7 +685,7 @@ class MessengerConnector(MessageConnector):
 
     def resolve_chat(self, username: str | None, chat_id: int | None) -> str:
         """Providers supporting direct addressing resolve it before enqueueing."""
-        raise HubError("Укажите chat_ref из hub_discover для этого мессенджера.", 400)
+        raise HubError("Supply the chat_ref from hub_discover for this messaging service.", 400)
 
     def message_scope(
         self, action: Action, message: Message, arguments: Fields

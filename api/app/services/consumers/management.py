@@ -27,9 +27,9 @@ async def create_consumer(
             parsed.port
         )  # Resolve the port during registration, before issuing credentials.
     except ValueError as exc:
-        raise HubError("Некорректный адрес callback потребителя.") from exc
+        raise HubError("Invalid consumer callback URL.") from exc
     if not (0 < len(name.strip()) <= 120):
-        raise HubError("Укажите название потребителя длиной до 120 символов.")
+        raise HubError("Enter a consumer name of up to 120 characters.")
     if redirect_uri and (
         len(redirect_uri) > 2048
         or parsed.fragment
@@ -45,7 +45,7 @@ async def create_consumer(
         )
     ):
         raise HubError(
-            "Используйте HTTPS callback либо loopback-адрес локального клиента."
+            "Use an HTTPS callback or a loopback address for a local client."
         )
     token = random_token()
     consumer = Consumer(
@@ -160,6 +160,6 @@ async def revoke(db: AsyncSession, owner_id: int, kind: str, identifier: UUID) -
             raise Unavailable()
         sub.active, sub.secret = False, ""
     else:
-        raise HubError("Неизвестный тип отзыва.", 404)
+        raise HubError("Unknown revocation type.", 404)
     await db.commit()
     return await run_in_threadpool(disconnected.disconnect) if disconnected else ""

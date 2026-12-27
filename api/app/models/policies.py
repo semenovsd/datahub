@@ -44,7 +44,7 @@ class AllowRule(PolicyFields):
         if (self.any_recipient and self.recipients) or (
             self.any_destination and self.forward_to
         ):
-            raise ValueError("Укажите конкретных получателей или выберите всех.")
+            raise ValueError("Specify recipients or allow all recipients.")
         return self
 
 
@@ -63,19 +63,19 @@ class PolicyDraft(PolicyFields):
         denied = self.exclusions
         if denied.operations:
             lines.append(
-                "Запрещённые действия — "
+                "Blocked actions — "
                 + ", ".join(operations.get(op, op) for op in denied.operations)
             )
         if denied.locations:
             lines.append(
-                "Закрытые папки или чаты — "
+                "Blocked folders or chats — "
                 + ", ".join(
                     locations.get(native, native) for native in denied.locations
                 )
             )
         if denied.keywords:
             lines.append(
-                "Скрывать сообщения с текстом — "
+                "Hide messages containing — "
                 + ", ".join(f"«{word}»" for word in denied.keywords)
             )
         for rule in self.rules:
@@ -89,35 +89,35 @@ class PolicyDraft(PolicyFields):
             scope = (
                 locations.get(rule.location, rule.location)
                 if rule.location
-                else "Все доступные папки или чаты"
+                else "All available folders or chats"
             )
             conditions = [scope, ", ".join(actions)]
             if rule.sender:
-                conditions.append("только от " + rule.sender)
+                conditions.append("only from " + rule.sender)
             if rule.any_recipient:
-                conditions.append("любые почтовые адресаты")
+                conditions.append("any email recipient")
             elif rule.recipients:
-                conditions.append("адресаты " + ", ".join(rule.recipients))
+                conditions.append("recipients " + ", ".join(rule.recipients))
             elif not set(rule.operations).isdisjoint(recipient_actions):
-                conditions.append("почтовые адресаты не разрешены")
+                conditions.append("no email recipients allowed")
             if rule.any_destination:
-                conditions.append("любая доступная область назначения")
+                conditions.append("any available destination")
             elif rule.forward_to:
                 conditions.append(
-                    "назначение — " + locations.get(rule.forward_to, rule.forward_to)
+                    "destination — " + locations.get(rule.forward_to, rule.forward_to)
                 )
             elif not set(rule.operations).isdisjoint(destination_actions):
-                conditions.append("нет разрешённых назначений")
+                conditions.append("no allowed destinations")
             if rule.reactions:
-                conditions.append("реакции " + ", ".join(rule.reactions))
+                conditions.append("reactions " + ", ".join(rule.reactions))
             lines.append(" · ".join(conditions))
         granted = {op for rule in self.rules for op in rule.operations}
         omitted = operations.keys() - granted - set(denied.operations)
         if not self.rules:
-            lines.append("Доступ закрыт ко всем действиям и уведомлениям.")
+            lines.append("All actions and notifications are blocked.")
         elif omitted:
             lines.append(
-                "Без разрешения — "
+                "No permission for — "
                 + ", ".join(operations[op] for op in sorted(omitted))
             )
         return lines

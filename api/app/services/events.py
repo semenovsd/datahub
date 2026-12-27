@@ -58,9 +58,9 @@ def signing_key(encoded: str) -> bytes:
     try:
         raw = base64.b64decode(encoded.removeprefix("whsec_"), validate=True)
     except (ValueError, binascii.Error) as exc:
-        raise HubError("Некорректный ключ подписи.") from exc
+        raise HubError("Invalid signing key.") from exc
     if not encoded.startswith("whsec_") or not 24 <= len(raw) <= 64:
-        raise HubError("Требуется ключ Standard Webhooks длиной 24–64 байта.")
+        raise HubError("Provide a Standard Webhooks key of 24–64 bytes.")
     return raw
 
 
@@ -76,7 +76,7 @@ def post_event(
         or address.fragment
         or address.port not in (None, 443)
     ):
-        raise HubError("Для подписки нужен публичный HTTPS callback.")
+        raise HubError("Subscriptions require a public HTTPS callback.")
     host = address.hostname.encode("idna").decode()
     pinned = json.loads(os.getenv("PRIVATE_WEBHOOK_ADDRESSES", "{}")).get(url)
     if pinned:
@@ -92,7 +92,7 @@ def post_event(
             or ipaddress.ip_address(ip).is_multicast
             for ip in ips
         ):
-            raise HubError("Callback должен вести на публичный HTTPS-адрес.")
+            raise HubError("The callback must resolve to a public HTTPS address.")
     body = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode()
     now = str(int(time.time()))
     signature = base64.b64encode(
@@ -123,7 +123,7 @@ def post_event(
             )
             response = conn.getresponse()
             if not 200 <= response.status < 300:
-                raise HubError("Получатель не подтвердил доставку.", 502)
+                raise HubError("The recipient did not acknowledge delivery.", 502)
             return response.read(8192)
     finally:
         conn.close()
@@ -159,7 +159,7 @@ async def subscriptions(
                 {
                     "name": EVENT,
                     "delivery": ["webhook"],
-                    "description": "Новое сообщение в разрешённой папке или чате.",
+                    "description": "A new message in an allowed folder or chat.",
                     "inputSchema": EventFilter.model_json_schema(),
                     "payloadSchema": EventData.model_json_schema(),
                 }
@@ -187,7 +187,7 @@ async def subscriptions(
         raise Unavailable()
     dest = params["delivery"]
     if dest["mode"] != "webhook":
-        raise HubError("Требуется webhook.")
+        raise HubError("A webhook is required.")
     url, secret = str(dest["url"]), str(dest["secret"])
     signing_key(secret)
     sid = uuid5(
@@ -204,7 +204,7 @@ async def subscriptions(
         {"type": "verification", "challenge": challenge},
     )
     if not hmac.compare_digest(str(json.loads(reply).get("challenge", "")), challenge):
-        raise HubError("Получатель не подтвердил владение callback.")
+        raise HubError("The recipient did not confirm ownership of the callback URL.")
     expires = now() + timedelta(days=7)
     actor = (
         await db.scalars(

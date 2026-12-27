@@ -43,7 +43,7 @@ def provider_json(
         )
     except httpx.RequestError:
         raise HubError(
-            f"{label}: ошибка сети при операции «{operation}».", 502
+            f"Network error during {operation} on {label}.", 502
         ) from None
     try:
         payload: object = response.json()
@@ -53,16 +53,16 @@ def provider_json(
         detail = ""
         if isinstance(payload, dict):
             detail = {
-                "invalid_client": " Проверьте регистрацию приложения Data Hub.",
-                "invalid_grant": " Требуется повторное подключение ящика.",
-                "invalid_scope": " Проверьте разрешения приложения у провайдера.",
+                "invalid_client": " Check the DataHub application registration.",
+                "invalid_grant": " Reconnect the mailbox.",
+                "invalid_scope": " Check the application permissions with your provider.",
             }.get(str(payload.get("error")), "")
         raise HubError(
-            f"{label}: не удалось выполнить операцию «{operation}» (HTTP {response.status_code}).{detail}",
+            f"{label} could not complete {operation} (HTTP {response.status_code}).{detail}",
             502,
         )
     if not isinstance(payload, dict):
-        raise HubError(f"{label}: некорректный ответ при операции «{operation}».", 502)
+        raise HubError(f"Invalid response from {label} during {operation}.", 502)
     return payload
 
 
@@ -77,12 +77,12 @@ class OAuthEndpoints:
 def mailru_endpoints() -> OAuthEndpoints:
     metadata = provider_json(
         "Mail.ru",
-        "настройки OAuth",
+        "OAuth configuration",
         "GET",
         MAIL_ISSUER + "/.well-known/openid-configuration",
     )
     if metadata.get("issuer") != MAIL_ISSUER:
-        raise HubError("Mail.ru вернул настройки для другого сервера авторизации.", 502)
+        raise HubError("Mail.ru returned settings for a different authorization server.", 502)
 
     def mail_endpoint(field: str) -> str:
         url = metadata.get(field)
@@ -97,7 +97,7 @@ def mailru_endpoints() -> OAuthEndpoints:
                 and not parsed.fragment
             ):
                 return url
-        raise HubError(f"Mail.ru вернул некорректный адрес {field}.", 502)
+        raise HubError(f"Mail.ru returned an invalid {field} URL.", 502)
 
     return OAuthEndpoints(
         mail_endpoint("authorization_endpoint"),
@@ -139,7 +139,7 @@ class MailOAuth:
         credentials = self.credentials()
         if credentials is None:
             raise HubError(
-                f"Администратору нужно настроить OAuth для {self.label}.", 503
+                f"An administrator must configure OAuth for {self.label}.", 503
             )
         return credentials
 
@@ -173,7 +173,7 @@ class MailOAuth:
         else:
             form.update(client_id=client, client_secret=secret)
         payload = provider_json(
-            self.label, "получение токена", "POST", url, form=form, auth=auth
+            self.label, "token retrieval", "POST", url, form=form, auth=auth
         )
         scope = payload.get("scope")
         if (
@@ -182,17 +182,17 @@ class MailOAuth:
             and (not isinstance(scope, str) or self.required_scope not in scope.split())
         ):
             raise HubError(
-                f"{self.label} не предоставил разрешение {self.required_scope}.", 403
+                f"{self.label} did not grant the {self.required_scope} scope.", 403
             )
         access = payload.get("access_token")
         if not isinstance(access, str) or not access:
-            raise HubError(f"{self.label} не вернул токен доступа.", 502)
+            raise HubError(f"{self.label} did not return an access token.", 502)
         try:
             lifetime = int(str(payload.get("expires_in", 3600)))
         except ValueError:
             lifetime = 0
         if lifetime <= 0:
-            raise HubError(f"{self.label} вернул недействительный срок токена.", 502)
+            raise HubError(f"{self.label} returned an invalid token lifetime.", 502)
         tokens: MailboxTokens = {
             "access_token": access,
             "expires_at": int(now().timestamp()) + lifetime,
@@ -216,10 +216,10 @@ class MailOAuth:
             },
         )
         if not tokens.get("refresh_token"):
-            raise HubError(f"{self.label} не предоставил доступ для фоновой работы.")
+            raise HubError(f"{self.label} did not grant offline access.")
         profile = provider_json(
             self.label,
-            "получение адреса ящика",
+            "mailbox address lookup",
             self.profile_method,
             urls.profile,
             headers={
@@ -229,12 +229,12 @@ class MailOAuth:
         self.verify_profile(profile)
         address = profile.get(self.address_field)
         if not isinstance(address, str) or len(address) > 254:
-            raise HubError(f"{self.label} не вернул адрес почтового ящика.", 502)
+            raise HubError(f"{self.label} did not return a mailbox address.", 502)
         try:
             validate_email(address, check_deliverability=False)
         except EmailNotValidError:
             raise HubError(
-                f"{self.label} вернул некорректный адрес почтового ящика.", 502
+                f"{self.label} returned an invalid mailbox address.", 502
             ) from None
         return address, tokens
 
@@ -264,7 +264,7 @@ class MailOAuth:
             return str(secret["access_token"])
 
     def revoke(self, refresh: str) -> str:
-        instruction = f"Завершите отзыв доступа в настройках {self.label}."
+        instruction = f"Finish revoking access in your {self.label} settings."
         try:
             url = self.urls().revocation
             if url is None:
@@ -287,4 +287,4 @@ class MailRuOAuth(MailOAuth):
 
     def verify_profile(self, profile: dict[str, object]) -> None:
         if profile.get("email_verified") is not True:
-            raise HubError("Mail.ru не подтвердил адрес почтового ящика.", 403)
+            raise HubError("Mail.ru did not verify the mailbox address.", 403)

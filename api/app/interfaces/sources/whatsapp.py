@@ -1,4 +1,4 @@
-"""Data Hub access to the history and operations of one linked WhatsApp device."""
+"""DataHub access to the history and operations of one linked WhatsApp device."""
 
 import json
 from collections.abc import Iterator, Mapping
@@ -47,7 +47,7 @@ class WhatsAppConnector(MessageUpdates, MessengerConnector):
     id = "whatsapp"
     label = "WhatsApp"
     history_scope = "synced"
-    methods = (ConnectionMethod("qr", "Подключить WhatsApp", ConnectionFields),)
+    methods = (ConnectionMethod("qr", "Connect WhatsApp", ConnectionFields),)
     actions = (*MessengerConnector.actions, *messenger_actions(id, WhatsAppChatStatus))
 
     @classmethod
@@ -75,7 +75,7 @@ class WhatsAppConnector(MessageUpdates, MessengerConnector):
             return Challenge("waiting", qr_png=qr)
         if status in {"expired", "logged_out"}:
             return Challenge(
-                status, error="Сеанс WhatsApp завершён. Создайте новое подключение."
+                status, error="Your WhatsApp session has ended. Create a new connection."
             )
         return Challenge(status)
 
@@ -106,15 +106,15 @@ class WhatsAppConnector(MessageUpdates, MessengerConnector):
             result = self._request("disconnect", Disconnection)
         except HubError:
             return (
-                "Доступ отозван. Data Hub повторит удаление локальной истории. "
-                "Завершите сеанс на телефоне в разделе «Связанные устройства»."
+                "Access revoked. DataHub will retry deleting local history. "
+                "End the session under Linked devices on your phone."
             )
         finish_cleanup(self.channel.id)
         if result.unlinked:
             return ""
         return (
-            "WhatsApp не подтвердил отключение устройства. На телефоне откройте "
-            "«Связанные устройства» и завершите сеанс Data Hub, если он остался."
+            "WhatsApp did not confirm that the device was disconnected. On your phone, open "
+            "Linked devices and end the DataHub session if it is still listed."
         )
 
     @contextmanager
@@ -135,19 +135,19 @@ class WhatsAppConnector(MessageUpdates, MessengerConnector):
                     raise Unavailable()
                 if response.status_code == 503:
                     raise HubError(
-                        "Сеанс WhatsApp недоступен. Проверьте связь и список "
-                        "связанных устройств на телефоне.",
+                        "The WhatsApp session is unavailable. Check your network and the list of "
+                        "linked devices on your phone.",
                         503,
                     )
                 if response.status_code in {400, 409, 413}:
                     raise ProviderRejected(
-                        "WhatsApp отклонил запрос.", response.status_code
+                        "WhatsApp rejected the request.", response.status_code
                     )
                 if not response.is_success:
                     raise SourceFailure(f"WhatsApp {method}")
                 yield response
         except httpx.ConnectError:
-            raise HubError("Сервис WhatsApp недоступен.", 503) from None
+            raise HubError("The WhatsApp service is unavailable.", 503) from None
         except httpx.HTTPError:
             raise SourceFailure(f"WhatsApp {method}") from None
 
@@ -178,7 +178,7 @@ class WhatsAppConnector(MessageUpdates, MessengerConnector):
         self, location: str, cursor: str, filters: Search, senders: list[str]
     ) -> tuple[list[Message], str]:
         if filters.flagged is not None:
-            raise HubError("WhatsApp не поддерживает почтовый флаг.")
+            raise HubError("WhatsApp does not support email flags.")
         page = self._request(
             "history", History, chat=location, before=int(cursor or 0), limit=50
         )
